@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>时间选择 - 28星宿天体音乐生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --status-bar-height: 53px;
+            --header-height: 53px;
+            --footer-height: 180px;
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --gold-primary: #B47D03;
+            --gold-light: #FCDB90;
+            --gold-mid: #DEB864;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'PingFang SC', 'AR PL UKai HK', 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            position: relative;
+        }
+
+        /* Starfield Background */
+        .starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #000000 100%);
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        /* Stars container that rotates around compass center */
+        .stars-rotating {
+            position: absolute;
+            width: 300vw;
+            height: 300vh;
+            left: 50%;
+            top: 100%;
+            transform: translate(-50%, -100%);
+            transform-origin: 50% 100%;
+            transition: none;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            will-change: transform;
+        }
+
+        /* Only animate when not dragging */
+        .star.twinkling {
+            animation: twinkle 3s infinite ease-in-out;
+        }
+
+        /* Star trail particles - will be added dynamically */
+        .trail-particle {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+            filter: blur(1px);
+            box-shadow: 0 0 6px 3px rgba(255, 255, 255, 0.8);
+            will-change: transform, opacity;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* Status Bar */
+        .status-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: var(--status-bar-height);
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            z-index: 100;
+        }
+
+        .time {
+            color: white;
+            font-size: 16px;
+            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-weight: 700;
+            word-wrap: break-word;
+        }
+
+        .status-icons {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: var(--status-bar-height);
+            left: 0;
+            width: 100%;
+            height: var(--header-height);
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 99;
+        }
+
+        .header-title {
+            color: white;
+            font-size: 20px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 300;
+            text-transform: uppercase;
+            line-height: 24px;
+            word-wrap: break-word;
+            letter-spacing: 2px;
+        }
+
+        /* Main Content */
+        .content {
+            position: fixed;
+            top: calc(var(--status-bar-height) + var(--header-height));
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        /* Hint Text */
+        .hint-text {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 16px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 3px;
+            margin-top: 20px;
+            text-align: center;
+            z-index: 20;
+        }
+
+        /* Constellation Background Layer */
+        .constellation-bg {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%) translateY(50%);
+            width: min(100vw, 600px);
+            height: min(100vw, 600px);
+            background: url('./assets/cj2.png') center center / cover no-repeat;
+            pointer-events: none;
+            z-index: 5;
+            opacity: 0.8;
+        }
+
+        .constellation-bg svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Compass Container */
+        .compass-wrapper {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 70vh;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: hidden;
+            z-index: 15;
+        }
+
+        .compass-container {
+            position: relative;
+            width: min(100vw, 600px);
+            height: min(100vw, 600px);
+            transform: translateY(50%);
+        }
+
+        #compassImage {
+            width: 100%;
+            height: 100%;
+            transform-origin: center center;
+            transition: transform 0.05s linear;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        /* Individual compass rings - Precise alignment */
+        .compass-ring {
+            position: absolute;
+            transform-origin: center center;
+            transition: transform 0.05s linear;
+            user-select: none;
+            -webkit-user-select: none;
+            pointer-events: none;
+            background: transparent;
+        }
+
+        #yearRing {
+            /* Year ring - outermost, full size */
+            width: 120%;
+            height: 120%;
+            top: -10%;
+            left: -10%;
+            z-index: 3;
+        }
+
+        #monthRing {
+            /* Month ring - middle layer
+               Adjust these values to match the actual ring positions in your PNG files
+               Formula: if year ring outer radius is R, and month ring should align at radius r,
+               then scale = r/R, and offset = (100% - scale)/2 */
+            width: 88%;
+            height: 88%;
+            top: 6%;
+            left: 6%;
+            z-index: 2;
+        }
+
+        #dateRing {
+            /* Date ring - innermost layer */
+            width: 50%;
+            height: 50%;
+            top: 25%;
+            left: 25%;
+            z-index: 1;
+        }
+
+        /* Debug mode - uncomment to see ring boundaries */
+        /*
+        #yearRing { outline: 2px solid red; }
+        #monthRing { outline: 2px solid green; }
+        #dateRing { outline: 2px solid blue; }
+        */
+
+        /* Center button hotspot */
+        .center-button {
+            position: absolute;
+            bottom: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 20;
+            /* Invisible but clickable */
+            background: transparent;
+        }
+
+        .center-button:active {
+            background: rgba(252, 219, 144, 0.1);
+        }
+
+        /* Selected Time Display */
+        .time-display {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 20px;
+            border: 1px solid rgba(252, 219, 144, 0.3);
+            z-index: 20;
+        }
+
+        .time-display-text {
+            color: var(--gold-light);
+            font-size: 18px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 3px;
+            text-align: center;
+        }
+
+        /* Bottom Section - Next button */
+        .bottom-section {
+            position: absolute;
+            top: 300px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 50;
+        }
+
+        .action-button {
+            width: 200px;
+            height: 40px;
+            border-radius: 10px;
+            background: rgba(35, 38, 40, 0.76);
+            box-shadow: 0px 8px 16px rgba(37, 35, 118, 0.32);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            outline: none;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .action-button:active {
+            transform: scale(0.97);
+            box-shadow: 0px 4px 8px rgba(37, 35, 118, 0.24);
+        }
+
+        .button-text {
+            color: #F6EDED;
+            font-size: 16px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 600;
+            text-transform: uppercase;
+            line-height: 18px;
+            word-wrap: break-word;
+            letter-spacing: 1px;
+        }
+
+        /* Home Indicator */
+        .home-indicator {
+            display: none;
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 375px) {
+            .header-title {
+                font-size: 18px;
+            }
+
+            .hint-text {
+                font-size: 14px;
+            }
+
+            .time-display {
+                top: 55px;
+            }
+
+            .time-display-text {
+                font-size: 16px;
+                letter-spacing: 2px;
+            }
+
+            .bottom-section {
+                top: 120px;
+            }
+
+            .action-button {
+                width: 180px;
+                height: 38px;
+            }
+
+            .button-text {
+                font-size: 14px;
+            }
+
+            .compass-container {
+                width: min(100vw, 500px);
+                height: min(100vw, 500px);
+            }
+
+            .constellation-bg {
+                width: min(100vw, 500px);
+                height: min(100vw, 500px);
+            }
+        }
+
+        @media (min-width: 768px) {
+            .compass-container {
+                width: 600px;
+                height: 600px;
+            }
+
+            .constellation-bg {
+                width: 600px;
+                height: 600px;
+            }
+
+            .hint-text {
+                font-size: 18px;
+            }
+
+            .time-display-text {
+                font-size: 20px;
+            }
+
+            .bottom-section {
+                top: 140px;
+            }
+
+            .action-button {
+                width: 220px;
+                height: 45px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Starfield Background -->
+    <div class="starfield">
+        <div class="stars-rotating" id="starsRotating"></div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <div class="time" id="current-time">9:41</div>
+        <div class="status-icons">
+            <svg width="18" height="12" viewBox="0 0 18 12" fill="none">
+                <rect width="18" height="12" rx="2" fill="white" opacity="0.4"/>
+                <rect x="1" y="1" width="16" height="10" rx="1" fill="white"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-title">中國時間</div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="content">
+        <!-- Time Display -->
+        <div class="time-display">
+            <div class="time-display-text" id="selectedTime">1992年5月15日</div>
+        </div>
+
+        <!-- Hint Text -->
+        <div class="hint-text">轉動輪盤選擇出生年月日</div>
+    </div>
+
+    <!-- Constellation Background Image -->
+    <div class="constellation-bg" id="constellationBg"></div>
+
+    <!-- Compass -->
+    <div class="compass-wrapper">
+        <div class="compass-container" id="compassContainer">
+            <!-- Three independent compass rings -->
+            <img id="dateRing" class="compass-ring" src="./assets/date.png" alt="日期环" draggable="false">
+            <img id="monthRing" class="compass-ring" src="./assets/month.png" alt="月份环" draggable="false">
+            <img id="yearRing" class="compass-ring" src="./assets/year.png" alt="年份环" draggable="false">
+        </div>
+    </div>
+
+    <!-- Bottom Section -->
+    <div class="bottom-section">
+        <button class="action-button" onclick="goToNextPage()">
+            <div class="button-text">下一步</div>
+        </button>
+    </div>
+
+    <script>
+        // State - separate rotation for each ring
+        let rotations = {
+            year: 0,
+            month: 0,
+            date: 0
+        };
+
+        let isDragging = false;
+        let currentRing = null; // 'year', 'month', or 'date'
+        let startAngle = 0;
+        let startRotation = 0;
+
+        // Selected time values (initial values at 0° rotation)
+        let selectedYear = 1992;
+        let selectedMonth = 5;
+        let selectedDay = 5;
+
+        const yearRing = document.getElementById('yearRing');
+        const monthRing = document.getElementById('monthRing');
+        const dateRing = document.getElementById('dateRing');
+        const compassContainer = document.getElementById('compassContainer');
+        const starsRotating = document.getElementById('starsRotating');
+
+        // Track total star rotation (average of all rings)
+        let starRotation = 0;
+        let lastStarRotation = 0;
+        let rotationVelocity = 0;
+        let trailingTimeout = null;
+        let updateScheduled = false; // Throttle trail updates
+
+        // Store star elements for trail updates
+        let starElements = [];
+        let trailParticles = []; // Store trail particles for each star
+
+        // Generate starfield centered around compass center
+        function createStarfield() {
+            const starCount = 100; // Reduced for better performance
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            // Container is 300vw x 300vh, centered on compass (bottom-middle of viewport)
+            // Compass center in container coordinates
+            const compassCenterX = viewportWidth * 1.5; // 50% of 300vw
+            const compassCenterY = viewportHeight * 3;   // 100% of 300vh (bottom)
+
+            // Generate stars in a large circle around compass center
+            // Radius large enough to cover screen even when rotated
+            const maxRadius = Math.sqrt(viewportWidth * viewportWidth + viewportHeight * viewportHeight) * 2;
+
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.className = 'star twinkling';
+
+                const size = Math.random() * 3 + 1;
+
+                // Random position in polar coordinates
+                const angle = Math.random() * Math.PI * 2;
+                const radius = Math.random() * maxRadius;
+
+                // Convert to Cartesian, centered on compass
+                const x = compassCenterX + Math.cos(angle) * radius;
+                const y = compassCenterY + Math.sin(angle) * radius;
+
+                const delay = Math.random() * 3;
+                const duration = Math.random() * 2 + 2;
+
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.left = `${x}px`;
+                star.style.top = `${y}px`;
+                star.style.animationDelay = `${delay}s`;
+                star.style.animationDuration = `${duration}s`;
+                star.style.boxShadow = `0 0 ${size * 2}px ${size / 2}px rgba(255, 255, 255, 0.76)`;
+
+                // Store star data for trail calculations
+                star.dataset.angle = angle.toString();
+                star.dataset.radius = radius.toString();
+                star.dataset.size = size.toString();
+                star.dataset.centerX = compassCenterX.toString();
+                star.dataset.centerY = compassCenterY.toString();
+
+                // Create trail particles for this star (arc segments)
+                const numTrailParticles = 20; // More particles for denser trail
+                const trailArcLength = 20; // Shorter arc
+                const starTrails = [];
+
+                for (let j = 1; j <= numTrailParticles; j++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'trail-particle';
+
+                    const particleSize = size * (1 - j / numTrailParticles * 0.2); // Less size reduction for continuity
+                    particle.style.width = `${particleSize}px`;
+                    particle.style.height = `${particleSize}px`;
+
+                    // Position will be calculated dynamically based on rotation direction
+                    particle.dataset.trailIndex = j.toString();
+                    particle.dataset.parentStar = i.toString();
+
+                    starsRotating.appendChild(particle);
+                    starTrails.push(particle);
+                }
+
+                trailParticles.push(starTrails);
+                starsRotating.appendChild(star);
+                starElements.push(star);
+            }
+        }
+
+        // Update time
+        function updateTime() {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            document.getElementById('current-time').textContent = `${hours}:${minutes}`;
+        }
+
+        // Update star trails based on rotation velocity
+        function updateStarTrails(velocity) {
+            const trailArcLength = 20; // Shorter arc
+
+            starElements.forEach((star, starIndex) => {
+                const angle = parseFloat(star.dataset.angle);
+                const radius = parseFloat(star.dataset.radius);
+                const centerX = parseFloat(star.dataset.centerX);
+                const centerY = parseFloat(star.dataset.centerY);
+
+                const trails = trailParticles[starIndex];
+                const numParticles = trails.length;
+
+                // Determine trail direction based on rotation
+                // Positive velocity = counter-clockwise, trail goes clockwise (negative angle)
+                const angleStep = (velocity > 0 ? -1 : 1) * trailArcLength / numParticles * Math.PI / 180;
+
+                // Use CSS transform for better performance
+                trails.forEach((particle, index) => {
+                    // Calculate position along the arc
+                    const trailAngle = angle + angleStep * (index + 1);
+                    const px = centerX + Math.cos(trailAngle) * radius;
+                    const py = centerY + Math.sin(trailAngle) * radius;
+
+                    // Use transform instead of left/top for better performance
+                    particle.style.transform = `translate(${px}px, ${py}px)`;
+
+                    // Less fade out to maintain continuous line appearance
+                    const opacity = 1 - (index / numParticles) * 0.6;
+                    particle.style.opacity = opacity;
+                });
+            });
+        }
+
+        // Clear star trails
+        function clearStarTrails() {
+            trailParticles.forEach(trails => {
+                trails.forEach(particle => {
+                    particle.style.opacity = '0';
+                });
+            });
+        }
+
+        // Get angle from touch/mouse position
+        function getAngle(clientX, clientY) {
+            const rect = compassContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            return Math.atan2(clientY - centerY, clientX - centerX) * 180 / Math.PI;
+        }
+
+        // Get distance from center
+        function getDistanceFromCenter(clientX, clientY) {
+            const rect = compassContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const dx = clientX - centerX;
+            const dy = clientY - centerY;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Determine which ring is being touched based on distance from center
+        function getRingFromDistance(distance) {
+            const rect = compassContainer.getBoundingClientRect();
+            const radius = rect.width / 2;
+
+            // Normalize distance as percentage of radius
+            const normalizedDistance = distance / radius;
+
+            // Define ring zones (from center outward)
+            // Center button: 0-0.25
+            // Date ring: 0.25-0.5
+            // Month ring: 0.5-0.75
+            // Year ring: 0.75-1.0
+
+            if (normalizedDistance < 0.25) {
+                return null; // Center button area
+            } else if (normalizedDistance < 0.5) {
+                return 'date';
+            } else if (normalizedDistance < 0.75) {
+                return 'month';
+            } else {
+                return 'year';
+            }
+        }
+
+        // Touch/Mouse start
+        function handleStart(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const distance = getDistanceFromCenter(clientX, clientY);
+            currentRing = getRingFromDistance(distance);
+
+            if (!currentRing) return; // Center area
+
+            isDragging = true;
+            startAngle = getAngle(clientX, clientY);
+            startRotation = rotations[currentRing];
+
+            // Disable star twinkling during drag for better performance
+            starElements.forEach(star => star.classList.remove('twinkling'));
+
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(5);
+            }
+        }
+
+        // Touch/Mouse move
+        function handleMove(e) {
+            if (!isDragging || !currentRing) return;
+            e.preventDefault();
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const angle = getAngle(clientX, clientY);
+
+            rotations[currentRing] = startRotation + (angle - startAngle);
+
+            // Update the visual rotation of the specific ring
+            const ringElement = currentRing === 'year' ? yearRing :
+                               currentRing === 'month' ? monthRing : dateRing;
+            ringElement.style.transform = `rotate(${rotations[currentRing]}deg)`;
+
+            // Update star rotation (use average of all three rings for smooth effect)
+            lastStarRotation = starRotation;
+            starRotation = (rotations.year + rotations.month + rotations.date) / 3;
+            starsRotating.style.transform = `translate(-50%, -100%) rotate(${starRotation}deg)`;
+
+            // Calculate rotation velocity for trail effect
+            rotationVelocity = starRotation - lastStarRotation;
+
+            // Throttle trail updates with requestAnimationFrame
+            if (!updateScheduled) {
+                updateScheduled = true;
+                requestAnimationFrame(() => {
+                    updateStarTrails(rotationVelocity);
+                    updateScheduled = false;
+                });
+            }
+
+            // Update selected values
+            updateSelectedTime();
+        }
+
+        // Touch/Mouse end
+        function handleEnd() {
+            isDragging = false;
+            currentRing = null;
+
+            // Re-enable star twinkling
+            starElements.forEach(star => star.classList.add('twinkling'));
+
+            // Keep trails visible longer for better arc visibility
+            if (trailingTimeout) clearTimeout(trailingTimeout);
+            trailingTimeout = setTimeout(() => {
+                clearStarTrails();
+            }, 1000);
+        }
+
+        // Update selected time based on rotation
+        function updateSelectedTime() {
+            // Year ring: 1952-2024 (73 years total)
+            // 0° at top = 1992 (index 40 in the range)
+            // Clockwise rotation (negative becomes positive here) = newer years (increase)
+            // Counter-clockwise rotation (positive becomes negative here) = older years (decrease)
+
+            const yearRange = 73;
+            const yearStart = 1952;
+            const degreesPerYear = 360 / yearRange; // ≈ 4.93°
+            const baseYearIndex = 1992 - yearStart; // 40
+
+            // Normalize angle to 0-360 and INVERT
+            let yearAngle = ((-rotations.year % 360) + 360) % 360;
+
+            // Calculate year offset from base (1992)
+            let yearOffset = Math.round(yearAngle / degreesPerYear);
+            let yearIndex = (baseYearIndex + yearOffset) % yearRange;
+            if (yearIndex < 0) yearIndex += yearRange;
+            selectedYear = yearStart + yearIndex;
+
+            // Month ring: 1-12
+            // 0° at top = 5 (May)
+            // Clockwise = increase month
+            const monthCount = 12;
+            const degreesPerMonth = 360 / monthCount; // 30°
+            const baseMonth = 5;
+
+            let monthAngle = ((-rotations.month % 360) + 360) % 360;
+            let monthOffset = Math.round(monthAngle / degreesPerMonth);
+            let monthValue = ((baseMonth - 1 + monthOffset) % monthCount);
+            if (monthValue < 0) monthValue += monthCount;
+            selectedMonth = monthValue + 1; // Convert 0-11 to 1-12
+
+            // Date ring: 1-31
+            // 0° at top = 5 (5th day)
+            // Clockwise = increase day
+            const maxDays = 31;
+            const degreesPerDay = 360 / maxDays; // ≈ 11.61°
+            const baseDay = 5;
+
+            let dateAngle = ((-rotations.date % 360) + 360) % 360;
+            let dayOffset = Math.round(dateAngle / degreesPerDay);
+            let dayValue = ((baseDay - 1 + dayOffset) % maxDays);
+            if (dayValue < 0) dayValue += maxDays;
+            selectedDay = dayValue + 1; // Convert 0-30 to 1-31
+
+            // Adjust day for actual month length
+            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+            if (selectedDay > daysInMonth) {
+                selectedDay = daysInMonth;
+            }
+
+            // Update display
+            document.getElementById('selectedTime').textContent =
+                `${selectedYear}年${selectedMonth}月${selectedDay}日`;
+
+            // Detailed debug log
+            console.log(`🎯 选中: ${selectedYear}年${selectedMonth}月${selectedDay}日`);
+            console.log(`   年: ${rotations.year.toFixed(1)}° → inverted ${yearAngle.toFixed(1)}° → offset ${yearOffset} → index ${yearIndex}`);
+            console.log(`   月: ${rotations.month.toFixed(1)}° → inverted ${monthAngle.toFixed(1)}° → offset ${monthOffset} → value ${monthValue}`);
+            console.log(`   日: ${rotations.date.toFixed(1)}° → inverted ${dateAngle.toFixed(1)}° → offset ${dayOffset} → value ${dayValue}`);
+        }
+
+        // Confirm selection
+        function confirmSelection() {
+            // Update time values one last time
+            updateSelectedTime();
+
+            const selectedTime = {
+                year: selectedYear,
+                month: selectedMonth,
+                day: selectedDay,
+                rotations: { ...rotations },
+                timestamp: new Date(selectedYear, selectedMonth - 1, selectedDay).toISOString(),
+                formatted: `${selectedYear}年${selectedMonth}月${selectedDay}日`
+            };
+
+            console.log('✅ 确认选中时间:', selectedTime);
+            sessionStorage.setItem('selectedTime', JSON.stringify(selectedTime));
+
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate([10, 50, 10]);
+            }
+
+            return selectedTime;
+        }
+
+        // Go to next page
+        function goToNextPage() {
+            // Save selection first
+            confirmSelection();
+
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(10);
+            }
+
+            // Navigate to generation loading page
+            window.location.href = './generation-loading-mobile.html';
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Touch events
+            compassContainer.addEventListener('touchstart', handleStart, { passive: false });
+            document.addEventListener('touchmove', handleMove, { passive: false });
+            document.addEventListener('touchend', handleEnd);
+
+            // Mouse events (for desktop testing)
+            compassContainer.addEventListener('mousedown', handleStart);
+            document.addEventListener('mousemove', handleMove);
+            document.addEventListener('mouseup', handleEnd);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            createStarfield();
+            updateTime();
+            setInterval(updateTime, 1000);
+            setupEventListeners();
+
+            // No initial rotation - compass starts at 0° showing 2024-01-31
+            updateSelectedTime(); // Update display with current rotation (0°)
+        });
+
+        // Prevent pull-to-refresh
+        document.body.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        // Handle orientation change
+        window.addEventListener('orientationchange', () => {
+            setTimeout(() => {
+                window.scrollTo(0, 0);
+            }, 100);
+        });
+    </script>
+</body>
+</html>
