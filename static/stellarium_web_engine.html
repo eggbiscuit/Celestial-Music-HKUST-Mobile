@@ -47,7 +47,7 @@
 <body>
     <div id="app">
         <v-app>
-            <v-app-bar class="xsemi-transparent">
+            <v-app-bar class="xsemi-transparent" style="display: none;">
                 <v-toolbar-title>Stellarium Web Engine 完整版</v-toolbar-title>
                 <v-spacer></v-spacer>
                 <div style="color: #00ff00; font-size: 12px;">{{ apiStatus }}</div>
@@ -63,11 +63,11 @@
 
             <v-footer app fixed class="transparent" style="height:auto;">
                 <v-spacer></v-spacer>
-                <stel-button label="Constellations" img="static/imgs/symbols/btn-cst-lines.svg"
+                <stel-button label="Constellations" img="./imgs/symbols/btn-cst-lines.svg"
                     :obj="stel && stel.core.constellations" attr="lines_visible"></stel-button>
-                <stel-button label="Atmosphere" img="static/imgs/symbols/btn-atmosphere.svg"
+                <stel-button label="Atmosphere" img="./imgs/symbols/btn-atmosphere.svg"
                     :obj="stel && stel.core.atmosphere" attr="visible"></stel-button>
-                <!-- <stel-button label="Landscape" img="static/imgs/symbols/btn-landscape.svg" :obj="stel && stel.core.landscapes" attr="visible"></stel-button> -->
+                <!-- <stel-button label="Landscape" img="./imgs/symbols/btn-landscape.svg" :obj="stel && stel.core.landscapes" attr="visible"></stel-button> -->
                 <v-spacer></v-spacer>
             </v-footer>
 
@@ -77,11 +77,11 @@
         </v-app>
     </div>
 
-    <script src="static/js/vue.js"></script>
-    <script src="static/js/vuetify.js"></script>
-    <script src="static/js/i18next.min.js"></script>
-    <script src="static/js/i18next-xhr-backend.min.js"></script>
-    <script src="static/js/stellarium-web-engine.js"></script>
+    <script src="./js/vue.js"></script>
+    <script src="./js/vuetify.js"></script>
+    <script src="./js/i18next.min.js"></script>
+    <script src="./js/i18next-xhr-backend.min.js"></script>
+    <script src="./js/stellarium-web-engine.js"></script>
 
     <script type="text/x-template" id="stel-button-template">
         <div class="stel-button shrink" :class="{'semi-transparent': !value}" style="width:5rem; height:5rem;">
@@ -99,7 +99,7 @@
 
         i18next.use(i18nextXHRBackend).init({
             lng: 'zh', ns: ['gui', 'skyculture'], debug: false,
-            backend: { loadPath: './static/i18n/{{ns}}/{{lng}}.json' }
+            backend: { loadPath: '././i18n/{{ns}}/{{lng}}.json' }
         });
 
         function getBaseUrl() {
@@ -133,7 +133,7 @@
                 debugLog('开始初始化Stellarium Web Engine...');
 
                 StelWebEngine({
-                    wasmFile: 'static/js/stellarium-web-engine.wasm',
+                    wasmFile: './js/stellarium-web-engine.wasm',
                     canvas: document.getElementById('stel-canvas'),
                     // translateFn: function(domain, str) { return i18next.t(str, {ns: domain}); },
                     translateFn: function (domain, str) {
@@ -165,7 +165,7 @@
                         that.apiStatus = '✅ 星图加载完成 - 可以探索星宿';
                         debugLog('✅ Stellarium Web Engine 初始化完成');
 
-                        var baseUrl = getBaseUrl() + 'static/test-skydata/';
+                        var baseUrl = getBaseUrl() + './test-skydata/';
                         let core = stel.core;
 
 
@@ -223,15 +223,15 @@
 
                         setTimeout(() => {
                             try {
-                                stel.setFont('regular', 'static/fonts/wqy-microhei.ttc', 1.38);
-                                stel.setFont('bold', 'static/fonts/wqy-microhei.ttc', 1.38);
+                                stel.setFont('regular', './fonts/wqy-microhei.ttc', 1.38);
+                                stel.setFont('bold', './fonts/wqy-microhei.ttc', 1.38);
                                 debugLog('✅ 中文字体加载完成');
                             } catch (error) {
                                 debugLog('⚠️ 中文字体加载失败，使用英文字体');
                                 // 备用：使用更小的英文字体
                                 try {
-                                    stel.setFont('regular', 'static/fonts/NotoSansCJK-Regular.ttc', 1.38);
-                                    stel.setFont('bold', 'static/fonts/NotoSansCJK-Regular.ttc', 1.38);
+                                    stel.setFont('regular', './fonts/NotoSansCJK-Regular.ttc', 1.38);
+                                    stel.setFont('bold', './fonts/NotoSansCJK-Regular.ttc', 1.38);
                                 } catch (fallbackError) {
                                     debugLog('⚠️ 备用字体也失败，使用系统字体');
                                 }

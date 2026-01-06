@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>生成中 - 28星宿天体音乐生成器</title>
+    <title>生成中 - 28星宿天體音樂生成器</title>
     <style>
         * {
             margin: 0;
@@ -15,7 +15,7 @@
         }
 
         :root {
-            --status-bar-height: 53px;
+            --status-bar-height: 0px;
             --header-height: 53px;
             --footer-height: 100px;
             --orb-size: min(60vw, 300px);
@@ -48,7 +48,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: url('./assets/cj2.png') center center / cover no-repeat,
+            background: url('/static/assets/cj2.png') center center / cover no-repeat,
                         radial-gradient(ellipse at center, #1a1a2e 0%, #000000 100%);
             overflow: hidden;
             z-index: 0;
@@ -70,37 +70,6 @@
             position: absolute;
             background: rgba(255, 255, 255, 0.2);
             transform-origin: left center;
-        }
-
-        /* Status Bar */
-        .status-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: var(--status-bar-height);
-            background: rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            z-index: 100;
-        }
-
-        .time {
-            color: white;
-            font-size: 16px;
-            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
-            font-weight: 700;
-            word-wrap: break-word;
-        }
-
-        .status-icons {
-            display: flex;
-            align-items: center;
-            gap: 6px;
         }
 
         /* Header */
@@ -141,6 +110,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
+            padding-top: 80px;
             z-index: 10;
         }
 
@@ -249,6 +219,11 @@
             outline: none;
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
+            opacity: 1;
+        }
+
+        .action-button.hidden {
+            display: none;
         }
 
         .action-button:active {
@@ -267,13 +242,9 @@
             letter-spacing: 1px;
         }
 
-        /* Home Indicator */
+        /* Home Indicator - Hidden */
         .home-indicator {
-            width: 134px;
-            height: 5px;
-            background: white;
-            border-radius: 100px;
-            opacity: 0.8;
+            display: none;
         }
 
         /* Loading Animation */
@@ -342,17 +313,6 @@
     <!-- Starfield Background -->
     <div class="starfield" id="starfield"></div>
 
-    <!-- Status Bar -->
-    <div class="status-bar">
-        <div class="time" id="current-time">9:41</div>
-        <div class="status-icons">
-            <svg width="18" height="12" viewBox="0 0 18 12" fill="none">
-                <rect width="18" height="12" rx="2" fill="white" opacity="0.4"/>
-                <rect x="1" y="1" width="16" height="10" rx="1" fill="white"/>
-            </svg>
-        </div>
-    </div>
-
     <!-- Header -->
     <div class="header">
         <div class="header-title">中國時間</div>
@@ -373,9 +333,9 @@
                     </defs>
                 </svg>
             </div>
-            <div class="orb-text">生成中<span class="dots-animation">...</span></div>
+            <div class="orb-text" id="orbText">生成中<span class="dots-animation">...</span></div>
         </div>
-        <div class="loading-dots">
+        <div class="loading-dots" id="loadingDots">
             <div class="dot"></div>
             <div class="dot"></div>
             <div class="dot"></div>
@@ -384,7 +344,7 @@
 
     <!-- Bottom Section -->
     <div class="bottom-section">
-        <button class="action-button" onclick="enterStarfield()">
+        <button class="action-button hidden" id="enterButton" onclick="enterStarfield()">
             <div class="button-text">進入星空</div>
         </button>
         <div class="home-indicator"></div>
@@ -442,16 +402,10 @@
             });
         }
 
-        // Update time
-        function updateTime() {
-            const now = new Date();
-            const hours = now.getHours().toString().padStart(2, '0');
-            const minutes = now.getMinutes().toString().padStart(2, '0');
-            document.getElementById('current-time').textContent = `${hours}:${minutes}`;
-        }
-
         // Dots animation for "生成中..."
         let dotsCount = 0;
+        let dotsInterval = null;
+
         function animateDots() {
             const dotsElement = document.querySelector('.dots-animation');
             if (dotsElement) {
@@ -460,23 +414,256 @@
             }
         }
 
+        function stopDotsAnimation() {
+            if (dotsInterval) {
+                clearInterval(dotsInterval);
+                dotsInterval = null;
+            }
+        }
+
+        // Verify if music URL is accessible
+        async function verifyMusicUrl(url) {
+            try {
+                console.log('🔍 Verifying URL:', url);
+                const response = await fetch(url, { method: 'HEAD', timeout: 5000 });
+                const isReady = response.ok && response.status === 200;
+                console.log(isReady ? '✅ URL is ready' : '⏳ URL not ready yet');
+                return isReady;
+            } catch (error) {
+                console.log('⏳ URL verification failed:', error.message);
+                return false;
+            }
+        }
+
+        // Generate music from backend
+        async function generateMusic() {
+            const enterButton = document.getElementById('enterButton');
+            const orbText = document.getElementById('orbText');
+            const loadingDots = document.getElementById('loadingDots');
+
+            try {
+                const selectedTime = JSON.parse(sessionStorage.getItem('selectedTime') || '{}');
+
+                if (!selectedTime.year) {
+                    console.error('No time selected');
+                    // Show button anyway to allow manual navigation
+                    stopDotsAnimation();
+                    orbText.textContent = '已完成';
+                    loadingDots.style.display = 'none';
+                    enterButton.classList.remove('hidden');
+                    return;
+                }
+
+                console.log('🎵 Generating music for:', selectedTime);
+
+                // Create ISO date string with actual time if available
+                const hour = selectedTime.hour !== undefined ? selectedTime.hour : 0;
+                const minute = selectedTime.minute !== undefined ? selectedTime.minute : 0;
+                const dateStr = `${selectedTime.year}-${String(selectedTime.month).padStart(2, '0')}-${String(selectedTime.day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
+
+                // Call backend API to generate music
+                const response = await fetch('/api/generate_music', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        date: dateStr,
+                        is_lunar: false,
+                        duration: 45,
+                        lat: 22.3193,
+                        lon: 114.1694
+                    })
+                });
+
+                const data = await response.json();
+                console.log('🎵 Music generation response:', data);
+
+                if (data.success) {
+                    // Check if we have download_url or need to poll
+                    const taskId = data.music?.task_id;
+                    const downloadUrl = data.music_url || data.music?.download_url;
+                    const isFallback = data.is_fallback || data.music?.is_fallback;
+
+                    // If using fallback test audio, show notification
+                    if (isFallback) {
+                        console.log('⚠️ Using fallback test audio');
+                        orbText.textContent = '使用測試音樂';
+                        sessionStorage.setItem('musicData', JSON.stringify(data));
+                        // Short delay to show the message
+                        setTimeout(() => showCompletion(true), 1000);
+                        return;
+                    }
+
+                    if (downloadUrl) {
+                        // We have a URL, but need to verify it's ready
+                        console.log('✅ Got download URL:', downloadUrl);
+                        orbText.textContent = '驗證音樂檔案';
+
+                        // Try to verify the URL is accessible
+                        const isReady = await verifyMusicUrl(downloadUrl);
+
+                        if (isReady) {
+                            // Music is ready immediately
+                            sessionStorage.setItem('musicData', JSON.stringify(data));
+                            console.log('✅ Music data saved to sessionStorage');
+                            showCompletion(true);
+                        } else if (taskId && taskId !== 'test-audio') {
+                            // URL not ready yet, poll for completion
+                            console.log('⏳ Music URL not ready, polling task:', taskId);
+                            orbText.textContent = '生成音樂中';
+                            await pollMusicStatus(taskId, data);
+                        } else {
+                            // No task ID to poll, save anyway
+                            sessionStorage.setItem('musicData', JSON.stringify(data));
+                            showCompletion(true);
+                        }
+                    } else if (taskId && taskId !== 'test-audio') {
+                        // Need to poll for completion
+                        console.log('⏳ Music generation in progress, task ID:', taskId);
+                        orbText.textContent = '生成音樂中';
+                        await pollMusicStatus(taskId, data);
+                    } else {
+                        // No URL and no task ID - failed
+                        console.error('❌ No download URL or task ID in response');
+                        showCompletion(false);
+                    }
+                } else {
+                    console.error('❌ Music generation failed:', data);
+                    showCompletion(false);
+                }
+
+            } catch (error) {
+                console.error('❌ Error generating music:', error);
+                showCompletion(false);
+            }
+        }
+
+        // Poll music generation status
+        async function pollMusicStatus(taskId, initialData) {
+            const orbText = document.getElementById('orbText');
+            const maxAttempts = 60; // 60 * 5s = 300s = 5 minutes
+            let attempts = 0;
+
+            // Use new status endpoint
+            const statusUrl = `/api/music/status/${taskId}`;
+            console.log('🔗 Will poll status URL:', statusUrl);
+
+            const pollInterval = setInterval(async () => {
+                attempts++;
+
+                try {
+                    console.log(`🔍 Polling attempt ${attempts}/${maxAttempts} for task ${taskId}`);
+
+                    // Update progress text - removed progress display
+                    orbText.textContent = `生成音樂中...`;
+
+                    // Query status endpoint
+                    const response = await fetch(statusUrl);
+                    const statusData = await response.json();
+
+                    console.log('📊 Status response:', statusData);
+
+                    if (statusData.success && statusData.status === 'completed') {
+                        clearInterval(pollInterval);
+                        console.log('✅ Music generation completed!');
+
+                        // Update data with download URL from status response
+                        const downloadUrl = statusData.download_url;
+                        initialData.music_url = downloadUrl;
+                        initialData.music.download_url = downloadUrl;
+                        initialData.music.original_url = statusData.original_url;
+                        initialData.music.pdf_download_url = statusData.pdf_download_url;
+
+                        sessionStorage.setItem('musicData', JSON.stringify(initialData));
+                        console.log('✅ Music data saved with download URL:', downloadUrl);
+
+                        showCompletion(true);
+                    } else if (statusData.status === 'processing') {
+                        console.log(`⏳ Music still processing, will retry in 5 seconds (${attempts}/${maxAttempts})`);
+                    } else if (statusData.status === 'failed' || statusData.status === 'error') {
+                        clearInterval(pollInterval);
+                        console.error('❌ Music generation failed:', statusData.error);
+
+                        // Don't use fallback - just show failure
+                        showCompletion(false);
+                    } else {
+                        console.log(`⏳ Status: ${statusData.status}, will retry (${attempts}/${maxAttempts})`);
+                    }
+
+                    // Check for timeout
+                    if (attempts >= maxAttempts) {
+                        clearInterval(pollInterval);
+                        console.warn('⚠️ Music generation timeout after', maxAttempts, 'attempts');
+
+                        // Don't use fallback - just show failure
+                        showCompletion(false);
+                    }
+
+                } catch (error) {
+                    console.error('❌ Error polling music:', error);
+
+                    if (attempts >= maxAttempts) {
+                        clearInterval(pollInterval);
+
+                        // Don't use fallback - just show failure
+                        showCompletion(false);
+                    }
+                }
+            }, 5000); // Poll every 5 seconds
+        }
+
+        // Show completion UI - only show button if music is available
+        function showCompletion(hasMusic = true) {
+            const orbText = document.getElementById('orbText');
+            const loadingDots = document.getElementById('loadingDots');
+            const enterButton = document.getElementById('enterButton');
+
+            stopDotsAnimation();
+            loadingDots.style.display = 'none';
+
+            if (hasMusic) {
+                orbText.textContent = '已完成';
+                enterButton.querySelector('.button-text').textContent = '進入星空';
+                enterButton.onclick = enterStarfield;
+                enterButton.classList.remove('hidden');
+            } else {
+                orbText.textContent = '生成失敗';
+                enterButton.querySelector('.button-text').textContent = '重新生成';
+                enterButton.onclick = retryGeneration;
+                enterButton.classList.remove('hidden');
+            }
+        }
+
+        // Retry generation function
+        function retryGeneration() {
+            // Reset UI
+            const orbText = document.getElementById('orbText');
+            const loadingDots = document.getElementById('loadingDots');
+            const enterButton = document.getElementById('enterButton');
+
+            orbText.textContent = '準備生成';
+            loadingDots.style.display = 'flex';
+            enterButton.classList.add('hidden');
+            startDotsAnimation();
+
+            // Retry music generation
+            generateMusic();
+        }
+
         // Enter starfield function
         function enterStarfield() {
-            // Add haptic feedback if supported
-            if (navigator.vibrate) {
-                navigator.vibrate(10);
-            }
-
-            // Navigate to starmap page
-            window.location.href = './starmap.html';
+            // Navigate to music player page
+            window.location.href = '/player';
         }
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             createStarfield();
-            updateTime();
-            setInterval(updateTime, 1000);
-            setInterval(animateDots, 500);
+            dotsInterval = setInterval(animateDots, 500);
+
+            // Start music generation in background
+            generateMusic();
         });
 
         // Prevent pull-to-refresh

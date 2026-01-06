@@ -15,7 +15,7 @@
         }
 
         :root {
-            --status-bar-height: 53px;
+            --status-bar-height: 0px;
             --header-height: 53px;
             --footer-height: 180px;
             --bg-color: #000000;
@@ -95,37 +95,6 @@
             50% { opacity: 1; transform: scale(1.2); }
         }
 
-        /* Status Bar */
-        .status-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: var(--status-bar-height);
-            background: rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            z-index: 100;
-        }
-
-        .time {
-            color: white;
-            font-size: 16px;
-            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
-            font-weight: 700;
-            word-wrap: break-word;
-        }
-
-        .status-icons {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
         /* Header */
         .header {
             position: fixed;
@@ -188,7 +157,7 @@
             transform: translateX(-50%) translateY(50%);
             width: min(100vw, 600px);
             height: min(100vw, 600px);
-            background: url('./assets/cj2.png') center center / cover no-repeat;
+            background: url('/static/assets/cj2.png') center center / cover no-repeat;
             pointer-events: none;
             z-index: 5;
             opacity: 0.8;
@@ -323,8 +292,8 @@
 
         /* Bottom Section - Next button */
         .bottom-section {
-            position: absolute;
-            top: 300px;
+            position: fixed;
+            bottom: 4px;
             left: 50%;
             transform: translateX(-50%);
             display: flex;
@@ -332,14 +301,16 @@
             align-items: center;
             gap: 10px;
             z-index: 50;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            transition: opacity 0.3s ease;
         }
 
         .action-button {
-            width: 200px;
-            height: 40px;
-            border-radius: 10px;
+            width: 50px;
+            height: 32px;
+            border-radius: 16px;
             background: rgba(35, 38, 40, 0.76);
-            box-shadow: 0px 8px 16px rgba(37, 35, 118, 0.32);
+            box-shadow: 0px 4px 8px rgba(37, 35, 118, 0.24);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -352,19 +323,259 @@
         }
 
         .action-button:active {
-            transform: scale(0.97);
-            box-shadow: 0px 4px 8px rgba(37, 35, 118, 0.24);
+            transform: scale(0.95);
+            box-shadow: 0px 2px 4px rgba(37, 35, 118, 0.18);
         }
 
         .button-text {
             color: #F6EDED;
-            font-size: 16px;
+            font-size: 13px;
             font-family: 'PingFang HK', 'PingFang SC', sans-serif;
-            font-weight: 600;
-            text-transform: uppercase;
-            line-height: 18px;
+            font-weight: 500;
+            line-height: 16px;
             word-wrap: break-word;
             letter-spacing: 1px;
+        }
+
+        /* Loading State */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-orb {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 40%, rgba(252, 219, 144, 0.8), rgba(180, 125, 3, 0.4));
+            box-shadow: 0 0 40px rgba(252, 219, 144, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
+
+        .loading-text {
+            color: var(--gold-light);
+            font-size: 16px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            letter-spacing: 3px;
+            margin-top: 30px;
+        }
+
+        .loading-dots {
+            display: inline-block;
+            width: 20px;
+        }
+
+        /* Music Player Container */
+        .player-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60vh;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: hidden;
+            z-index: 100;
+        }
+
+        .player-container.active {
+            display: flex;
+        }
+
+        /* Record */
+        .record-wrapper {
+            position: relative;
+            width: min(80vw, 350px);
+            height: min(80vw, 350px);
+            transform: translateY(50%);
+        }
+
+        .record-image {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            animation: rotate 20s linear infinite;
+            animation-play-state: paused;
+        }
+
+        .record-image.playing {
+            animation-play-state: running;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Player Controls */
+        .player-controls {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 500px;
+            z-index: 110;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0 32px;
+        }
+
+        /* Play Button */
+        .play-button-wrapper {
+            width: 60px;
+            height: 60px;
+        }
+
+        .play-button {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .play-button:active {
+            transform: scale(0.95);
+        }
+
+        .play-icon {
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 12px 0 12px 20px;
+            border-color: transparent transparent transparent #000;
+            margin-left: 4px;
+        }
+
+        .pause-icon {
+            width: 20px;
+            height: 24px;
+            display: flex;
+            gap: 6px;
+        }
+
+        .pause-icon span {
+            width: 4px;
+            height: 100%;
+            background: #000;
+            border-radius: 2px;
+        }
+
+        /* Progress Arc */
+        .arc-progress-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 100px;
+            margin-bottom: 20px;
+        }
+
+        .arc-progress-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .time-label {
+            position: absolute;
+            color: white;
+            font-size: 11px;
+            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .time-label.start {
+            left: 30px;
+            bottom: 10px;
+        }
+
+        .time-label.end {
+            right: 30px;
+            bottom: 10px;
+        }
+
+        /* Record Label */
+        .record-label {
+            position: fixed;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 18px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 3px;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+            white-space: nowrap;
+            text-align: center;
+            z-index: 110;
+            display: none;
+        }
+
+        .record-label.active {
+            display: block;
+        }
+
+        /* Back to Edit Button */
+        .back-to-edit {
+            position: fixed;
+            top: calc(var(--status-bar-height) + 10px);
+            left: 16px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 110;
+            transition: all 0.3s ease;
+        }
+
+        .back-to-edit.active {
+            display: flex;
+        }
+
+        .back-to-edit:active {
+            transform: scale(0.95);
+        }
+
+        /* Utility classes */
+        .hidden {
+            display: none !important;
         }
 
         /* Home Indicator */
@@ -451,17 +662,6 @@
         <div class="stars-rotating" id="starsRotating"></div>
     </div>
 
-    <!-- Status Bar -->
-    <div class="status-bar">
-        <div class="time" id="current-time">9:41</div>
-        <div class="status-icons">
-            <svg width="18" height="12" viewBox="0 0 18 12" fill="none">
-                <rect width="18" height="12" rx="2" fill="white" opacity="0.4"/>
-                <rect x="1" y="1" width="16" height="10" rx="1" fill="white"/>
-            </svg>
-        </div>
-    </div>
-
     <!-- Header -->
     <div class="header">
         <div class="header-title">中國時間</div>
@@ -485,9 +685,9 @@
     <div class="compass-wrapper">
         <div class="compass-container" id="compassContainer">
             <!-- Three independent compass rings -->
-            <img id="dateRing" class="compass-ring" src="./assets/date.png" alt="日期环" draggable="false">
-            <img id="monthRing" class="compass-ring" src="./assets/month.png" alt="月份环" draggable="false">
-            <img id="yearRing" class="compass-ring" src="./assets/year.png" alt="年份环" draggable="false">
+            <img id="dateRing" class="compass-ring" src="/static/assets/date.png" alt="日期环" draggable="false">
+            <img id="monthRing" class="compass-ring" src="/static/assets/month.png" alt="月份环" draggable="false">
+            <img id="yearRing" class="compass-ring" src="/static/assets/year.png" alt="年份环" draggable="false">
         </div>
     </div>
 
@@ -605,14 +805,6 @@
                 starsRotating.appendChild(star);
                 starElements.push(star);
             }
-        }
-
-        // Update time
-        function updateTime() {
-            const now = new Date();
-            const hours = now.getHours().toString().padStart(2, '0');
-            const minutes = now.getMinutes().toString().padStart(2, '0');
-            document.getElementById('current-time').textContent = `${hours}:${minutes}`;
         }
 
         // Update star trails based on rotation velocity
@@ -845,12 +1037,19 @@
             // Update time values one last time
             updateSelectedTime();
 
+            // Get current time (hour and minute) when confirming selection
+            const now = new Date();
+            const hour = now.getHours();
+            const minute = now.getMinutes();
+
             const selectedTime = {
                 year: selectedYear,
                 month: selectedMonth,
                 day: selectedDay,
+                hour: hour,
+                minute: minute,
                 rotations: { ...rotations },
-                timestamp: new Date(selectedYear, selectedMonth - 1, selectedDay).toISOString(),
+                timestamp: new Date(selectedYear, selectedMonth - 1, selectedDay, hour, minute).toISOString(),
                 formatted: `${selectedYear}年${selectedMonth}月${selectedDay}日`
             };
 
@@ -876,7 +1075,7 @@
             }
 
             // Navigate to generation loading page
-            window.location.href = './generation-loading-mobile.html';
+            window.location.href = '/generation';
         }
 
         // Set up event listeners
@@ -895,8 +1094,6 @@
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             createStarfield();
-            updateTime();
-            setInterval(updateTime, 1000);
             setupEventListeners();
 
             // No initial rotation - compass starts at 0° showing 2024-01-31

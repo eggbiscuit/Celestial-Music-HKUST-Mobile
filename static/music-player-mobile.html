@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>音樂播放 - 28星宿天體音樂生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --status-bar-height: 0px;
+            --header-height: 60px;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'PingFang SC', 'AR PL UKai HK', 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            position: relative;
+        }
+
+        /* Stellarium Background */
+        #stellarium-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: auto;
+            opacity: 0.7;
+        }
+
+        /* Overlay for better text readability */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.6) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: var(--status-bar-height);
+            left: 0;
+            width: 100%;
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            z-index: 99;
+        }
+
+        .back-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            cursor: pointer;
+            color: white;
+            flex: 1;
+        }
+
+        .header-title {
+            color: white;
+            font-size: 18px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 300;
+            letter-spacing: 2px;
+            flex: 1;
+            text-align: center;
+        }
+
+        .download-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+        }
+
+        .share-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            margin-left: 8px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0;
+            flex: 1;
+        }
+
+        /* Date Info */
+        .date-info {
+            position: fixed;
+            top: calc(var(--status-bar-height) + var(--header-height));
+            left: 0;
+            width: 100%;
+            padding: 0 24px;
+            z-index: 98;
+            text-align: center;
+        }
+
+        .date-primary {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+
+        .date-secondary {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 12px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 2px;
+        }
+
+        /* Record Wrapper - Similar to compass positioning */
+        .record-wrapper {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60vh;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: hidden;
+            z-index: 15;
+        }
+
+        /* Record Container */
+        .record-container {
+            position: relative;
+            width: min(80vw, 350px);
+            height: min(80vw, 350px);
+            transform: translateY(50%);
+            z-index: 50;
+        }
+
+        .record {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .record-image {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            animation: rotate 20s linear infinite;
+            animation-play-state: paused;
+        }
+
+        .record-image.playing {
+            animation-play-state: running;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Player Controls */
+        .player-controls {
+            position: absolute;
+            bottom: 42%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 500px;
+            z-index: 60;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0;
+            padding: 0 32px;
+        }
+
+        /* Arc Progress */
+        .arc-progress-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 200px;
+            order: 1;
+        }
+
+        .record-label {
+            position: fixed;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 18px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 3px;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+            white-space: nowrap;
+            text-align: center;
+            z-index: 70;
+        }
+
+        .arc-progress-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .time-label {
+            position: absolute;
+            color: white;
+            font-size: 11px;
+            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .time-label.start {
+            left: 30px;
+            bottom: 50px;
+        }
+
+        .time-label.end {
+            right: 30px;
+            bottom: 50px;
+        }
+
+        /* Play Button - Move to bottom */
+        .play-button-wrapper {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 70;
+        }
+
+        .play-button-container {
+            width: 60px;
+            height: 60px;
+        }
+
+        .play-button {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .play-button:active {
+            transform: scale(0.95);
+        }
+
+        .play-icon {
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 12px 0 12px 20px;
+            border-color: transparent transparent transparent #000;
+            margin-left: 4px;
+        }
+
+        .pause-icon {
+            width: 20px;
+            height: 24px;
+            display: flex;
+            gap: 6px;
+        }
+
+        .pause-icon span {
+            width: 4px;
+            height: 100%;
+            background: #000;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Stellarium Background -->
+    <iframe id="stellarium-bg" src="/static/stellarium_web_engine.html"></iframe>
+
+    <!-- Overlay -->
+    <div class="overlay"></div>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="back-button" onclick="goBack()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M15 18L9 12L15 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="header-title">中國時間</div>
+        <div class="header-actions">
+            <div class="download-button" onclick="downloadMusic()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 15L12 3M12 15L8 11M12 15L16 11M3 17L3 19C3 20.1046 3.89543 21 5 21L19 21C20.1046 21 21 20.1046 21 19L21 17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div class="share-button" onclick="shareMusic()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M18 8C19.6569 8 21 6.65685 21 5C21 3.34315 19.6569 2 18 2C16.3431 2 15 3.34315 15 5C15 6.65685 16.3431 8 18 8Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M6 15C7.65685 15 9 13.6569 9 12C9 10.3431 7.65685 9 6 9C4.34315 9 3 10.3431 3 12C3 13.6569 4.34315 15 6 15Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M18 22C19.6569 22 21 20.6569 21 19C21 17.3431 19.6569 16 18 16C16.3431 16 15 17.3431 15 19C15 20.6569 16.3431 22 18 22Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M8.59 13.51L15.42 17.49M15.41 6.51L8.59 10.49" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Date Info -->
+    <div class="date-info">
+        <div class="date-primary" id="date-primary">1992年7月5日・南京辛丑甲申</div>
+        <div class="date-secondary" id="date-secondary">・五帝內座</div>
+    </div>
+
+    <!-- Record -->
+    <div class="record-wrapper">
+        <div class="record-container">
+            <div class="record">
+                <img class="record-image" id="record-image" src="/static/assets/changpian.png" alt="唱片">
+            </div>
+
+            <!-- Player Controls -->
+            <div class="player-controls">
+                <!-- Arc Progress -->
+                <div class="arc-progress-container">
+                    <svg class="arc-progress-svg" viewBox="0 0 500 200">
+                        <!-- Background arc -->
+                        <path id="arc-bg" d="M 20,180 A 230,230 0 0,1 480,180"
+                              fill="none"
+                              stroke="rgba(255,255,255,0.2)"
+                              stroke-width="3"
+                              stroke-linecap="round"/>
+                        <!-- Progress arc -->
+                        <path id="arc-progress" d="M 20,180 A 230,230 0 0,1 480,180"
+                              fill="none"
+                              stroke="white"
+                              stroke-width="3"
+                              stroke-linecap="butt"
+                              stroke-dasharray="720"
+                              stroke-dashoffset="720"/>
+                        <!-- Progress dot -->
+                        <circle id="progress-dot" cx="20" cy="180" r="8" fill="white"/>
+                    </svg>
+                    <div class="time-label start" id="time-current">01:23</div>
+                    <div class="time-label end" id="time-total">03:14</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Record Label - Fixed at bottom -->
+    <div class="record-label" id="record-label">小雪後期</div>
+
+    <!-- Play Button - Fixed at bottom -->
+    <div class="play-button-wrapper">
+        <div class="play-button-container">
+            <button class="play-button" id="play-button" onclick="togglePlay()">
+                <div class="play-icon" id="play-icon"></div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="music-audio" preload="metadata"></audio>
+
+    <script>
+        // State
+        let isPlaying = false;
+        let currentTime = 0;
+        let duration = 194; // Default 3:14 in seconds, will be updated from audio
+        let animationFrame = null;
+        let audioElement = null;
+
+        // Format time
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Update progress
+        function updateProgress() {
+            const progress = currentTime / duration;
+
+            // Update arc progress
+            const arcLength = 720;
+            const offset = arcLength - (arcLength * progress);
+            const progressArc = document.getElementById('arc-progress');
+            progressArc.style.strokeDashoffset = offset;
+
+            // Hide progress arc completely when at 0
+            if (progress < 0.01) {
+                progressArc.style.opacity = '0';
+            } else {
+                progressArc.style.opacity = '1';
+            }
+
+            // Update progress dot position along the arc
+            const angle = Math.PI * progress; // 0 to PI (半圆)
+            const centerX = 250; // viewBox中心 500/2
+            const centerY = 180; // 圆心Y坐标
+            const radius = 230; // 半径
+            // 从左(20,180)到右(480,180)
+            const x = centerX + radius * Math.cos(Math.PI - angle);
+            const y = centerY - radius * Math.sin(Math.PI - angle);
+            const dot = document.getElementById('progress-dot');
+            dot.setAttribute('cx', x);
+            dot.setAttribute('cy', y);
+
+            // Hide dot when progress is 0 or very close to 0
+            if (progress < 0.01) {
+                dot.style.opacity = '0';
+            } else {
+                dot.style.opacity = '1';
+            }
+
+            // Update time labels
+            document.getElementById('time-current').textContent = formatTime(currentTime);
+        }
+
+        // Toggle play/pause
+        function togglePlay() {
+            if (!audioElement || !audioElement.src) {
+                console.warn('⚠️ No audio loaded');
+                return;
+            }
+
+            const recordImage = document.getElementById('record-image');
+            const playIcon = document.getElementById('play-icon');
+
+            if (audioElement.paused) {
+                audioElement.play().then(() => {
+                    isPlaying = true;
+                    recordImage.classList.add('playing');
+                    playIcon.className = 'pause-icon';
+                    playIcon.innerHTML = '<span></span><span></span>';
+                    console.log('▶️ Music playing');
+                }).catch(error => {
+                    console.error('❌ Play failed:', error);
+                });
+            } else {
+                audioElement.pause();
+                isPlaying = false;
+                recordImage.classList.remove('playing');
+                playIcon.className = 'play-icon';
+                playIcon.innerHTML = '';
+                console.log('⏸️ Music paused');
+            }
+        }
+
+        // Go back
+        function goBack() {
+            window.history.back();
+        }
+
+        // Download music - navigate to save page
+        function downloadMusic() {
+            console.log('📥 Navigating to save page');
+
+            // Visual feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(30);
+            }
+
+            // Navigate to save page
+            window.location.href = '/save';
+        }
+
+        // Share music
+        function shareMusic() {
+            console.log('📤 Navigating to share page');
+
+            // Visual feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(30);
+            }
+
+            // Navigate to share page
+            window.location.href = '/share';
+        }
+
+        // Load user selected time from storage
+        function loadSelectedTime() {
+            const selectedTime = JSON.parse(sessionStorage.getItem('selectedTime') || '{}');
+            const musicData = JSON.parse(sessionStorage.getItem('musicData') || '{}');
+
+            // Update date display with combined format (solar + lunar)
+            if (musicData.date_info && musicData.date_info.combined_formatted) {
+                document.getElementById('date-primary').textContent = musicData.date_info.combined_formatted;
+            } else if (selectedTime.formatted) {
+                document.getElementById('date-primary').textContent = selectedTime.formatted;
+            }
+        }
+
+        // Load music data from backend
+        function loadMusicData() {
+            const musicData = JSON.parse(sessionStorage.getItem('musicData') || '{}');
+
+            if (musicData.success) {
+                console.log('🎵 Loaded music data:', musicData);
+
+                // Update record label with solar term
+                const solarTerm = musicData.astronomy?.solar_term || musicData.solar_term;
+                if (solarTerm) {
+                    document.getElementById('record-label').textContent = solarTerm;
+                }
+
+                // Hide date-secondary (don't show zodiac sign here)
+                document.getElementById('date-secondary').style.display = 'none';
+
+                // Load actual music file - support multiple data structures
+                let musicUrl = null;
+
+                // Try different possible paths for music URL
+                if (musicData.music_url) {
+                    musicUrl = musicData.music_url;
+                } else if (musicData.music?.download_url) {
+                    musicUrl = musicData.music.download_url;
+                } else if (musicData.music?.url) {
+                    musicUrl = musicData.music.url;
+                } else if (musicData.download_url) {
+                    musicUrl = musicData.download_url;
+                }
+
+                if (musicUrl) {
+                    console.log('🎵 Music URL:', musicUrl);
+                    loadAudio(musicUrl);
+                } else {
+                    console.warn('⚠️ No music URL available');
+                    console.log('📦 Music data structure:', musicData);
+                }
+
+                // Log music prompt
+                const musicPrompt = musicData.parameters?.prompt || musicData.music_prompt;
+                if (musicPrompt) {
+                    console.log('🎵 Music Prompt:', musicPrompt);
+                }
+            } else {
+                console.log('⚠️ No music data available, using default values');
+            }
+        }
+
+        // Load audio file
+        function loadAudio(url) {
+            audioElement = document.getElementById('music-audio');
+            audioElement.src = url;
+
+            // When metadata is loaded, update duration
+            audioElement.addEventListener('loadedmetadata', () => {
+                duration = audioElement.duration;
+                document.getElementById('time-total').textContent = formatTime(duration);
+                console.log(`✅ Audio loaded: ${formatTime(duration)}`);
+            });
+
+            // Update progress as audio plays
+            audioElement.addEventListener('timeupdate', () => {
+                if (audioElement && !audioElement.paused) {
+                    currentTime = audioElement.currentTime;
+                    updateProgress();
+                }
+            });
+
+            // When audio ends
+            audioElement.addEventListener('ended', () => {
+                isPlaying = false;
+                currentTime = 0;
+                audioElement.currentTime = 0;
+                document.getElementById('record-image').classList.remove('playing');
+                document.getElementById('play-icon').className = 'play-icon';
+                document.getElementById('play-icon').innerHTML = '';
+                updateProgress();
+                console.log('⏹️ Music ended');
+            });
+
+            // Handle errors
+            audioElement.addEventListener('error', (e) => {
+                console.error('❌ Audio loading error:', e);
+                console.error('Error details:', audioElement.error);
+            });
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            updateProgress();
+            loadSelectedTime();
+            loadMusicData();
+
+            // Set initial total time
+            document.getElementById('time-total').textContent = formatTime(duration);
+            document.getElementById('time-current').textContent = formatTime(currentTime);
+        });
+    </script>
+</body>
+</html>

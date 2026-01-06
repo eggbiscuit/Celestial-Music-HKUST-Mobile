@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>罗盘旋转演示 - 纯HTML版</title>
+    <style>
+        /* --- 1. 样式层 (CSS) --- */
+        body {
+            background-color: #000; /* 黑色背景 */
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center; /* 居中显示 */
+            overflow: hidden; /* 防止出现滚动条 */
+            font-family: sans-serif;
+        }
+
+        /* 容器：这是表盘的基座 */
+        .container {
+            position: relative;
+            width: 400px;
+            height: 400px;
+        }
+
+        /* 顶部指针：不动的金色梯形 */
+        .marker {
+            position: absolute;
+            top: -20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 40px;
+            background: linear-gradient(to bottom, #ffd700, #b8860b); /* 金色渐变 */
+            z-index: 10; /* 保证在最上层 */
+            box-shadow: 0 0 10px #ffd700;
+        }
+
+        /* 旋转的圆环 */
+        .ring {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid #333; /* 暗淡的边界 */
+            box-sizing: border-box;
+            position: relative;
+            cursor: grab; /* 鼠标放上去变抓手 */
+            
+            /* 模拟金属质感的背景图（这里用CSS渐变代替） */
+            background: radial-gradient(circle, transparent 60%, rgba(255, 215, 0, 0.1) 65%, transparent 70%);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.2);
+        }
+
+        /* 这是一个装饰用的文字，让你看清它在转 */
+        .number-1992 {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffd700;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 5px #ffd700;
+            pointer-events: none; /* 防止文字挡住鼠标点击 */
+        }
+        
+        .label-bottom {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) rotate(180deg); /* 下面的字是倒着的 */
+            color: #666;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="marker"></div>
+        
+        <div id="compass-ring" class="ring">
+            <div class="number-1992">1992</div>
+            <div class="label-bottom">2024</div>
+        </div>
+    </div>
+
+    <script>
+        /* --- 2. 逻辑层 (JavaScript) --- */
+        
+        const ring = document.getElementById('compass-ring');
+        
+        let isDragging = false;
+        let startAngle = 0;   // 鼠标按下时的角度
+        let currentRotation = 0; // 圆环当前的旋转度数
+        let initialRotation = 0; // 拖动开始前圆环已经转了多少度
+
+        // 计算鼠标相对于圆心的角度 (核心数学公式)
+        function getAngle(event, element) {
+            const rect = element.getBoundingClientRect();
+            // 获取圆心坐标
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            // 获取鼠标/手指坐标 (兼容移动端和PC端)
+            const clientX = event.clientX || event.touches[0].clientX;
+            const clientY = event.clientY || event.touches[0].clientY;
+
+            // Math.atan2(y, x) 返回弧度
+            const radian = Math.atan2(clientY - centerY, clientX - centerX);
+            
+            // 将弧度转换为角度 (1弧度 ≈ 57.29度)
+            const degree = radian * (180 / Math.PI);
+            return degree;
+        }
+
+        // 1. 按下鼠标：开始拖动
+        const startDrag = (e) => {
+            isDragging = true;
+            ring.style.cursor = 'grabbing'; // 鼠标变成抓紧拳头
+            
+            // 记录现在的角度，作为“基准点”
+            const angle = getAngle(e, ring);
+            startAngle = angle;
+            
+            // 记录圆环现在已经转了多少度，防止归零
+            initialRotation = currentRotation;
+        };
+
+        // 2. 移动鼠标：计算旋转
+        const onDrag = (e) => {
+            if (!isDragging) return;
+            
+            // 防止手机上拖动时页面滚动
+            e.preventDefault(); 
+
+            // 算出新的角度
+            const angle = getAngle(e, ring);
+            
+            // 算出角度差 (delta)
+            const delta = angle - startAngle;
+            
+            // 更新圆环旋转度数
+            currentRotation = initialRotation + delta;
+            ring.style.transform = `rotate(${currentRotation}deg)`;
+        };
+
+        // 3. 松开鼠标：停止
+        const stopDrag = () => {
+            isDragging = false;
+            ring.style.cursor = 'grab';
+        };
+
+        // --- 绑定事件监听 (同时支持 鼠标Mouse 和 触摸Touch) ---
+        
+        // PC端鼠标事件
+        ring.addEventListener('mousedown', startDrag);
+        window.addEventListener('mousemove', onDrag); // 绑在window上防止鼠标滑出圆环失效
+        window.addEventListener('mouseup', stopDrag);
+
+        // 手机端触摸事件
+        ring.addEventListener('touchstart', startDrag, {passive: false});
+        window.addEventListener('touchmove', onDrag, {passive: false});
+        window.addEventListener('touchend', stopDrag);
+
+    </script>
+</body>
+</html>

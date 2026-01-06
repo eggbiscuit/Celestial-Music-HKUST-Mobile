@@ -16,17 +16,17 @@ MUSIC_API_CONFIG = {
 def generate_music(instrument: str, mode: str, style: str = "cinematic, ethereal", model: str = "auto", duration: int = 45) -> Dict:
     """
     调用外部音乐生成API，生成指定长度的音乐
-    
+
     Args:
         instrument: 乐器类型
-        mode: 音乐调式  
+        mode: 音乐调式
         style: 音乐风格
         model: 生成模型
         duration: 音乐时长（秒）
     """
     # 构建包含时长的详细prompt
     prompt = f"{instrument}, {mode}, {style}, {duration} seconds duration, complete musical piece"
-    
+
     payload = {
         "prompt": prompt,
         "model": model,
@@ -36,14 +36,14 @@ def generate_music(instrument: str, mode: str, style: str = "cinematic, ethereal
         "instrument": instrument,
         "mode": mode
     }
-    
+
     logger.info(f"开始生成{duration}秒音乐: {payload}")
-    
+
     # 尝试多次请求
     for attempt in range(MUSIC_API_CONFIG["max_retries"] + 1):
         try:
             logger.info(f"第{attempt + 1}次尝试调用音乐API (目标时长: {duration}秒)...")
-            
+
             response = requests.post(
                 f"{MUSIC_API_CONFIG['base_url']}/generate",
                 json=payload,
@@ -53,21 +53,23 @@ def generate_music(instrument: str, mode: str, style: str = "cinematic, ethereal
                     "User-Agent": "28-Xiu-Music-Generator/1.0"
                 }
             )
-            
+
             response.raise_for_status()
             result = response.json()
-            
-            logger.info(f"音乐生成API调用成功: {result.get('task_id', 'N/A')}")
-            
+
+            task_id = result.get("task_id")
+            logger.info(f"🎵 音乐生成任务已启动: {task_id}")
+
+            # 返回任务信息，前端将负责轮询状态
+            # 不再在这里构造download_url，因为需要等待任务完成后从/status获取
             return {
                 "success": True,
-                "download_url": result.get("download_url"),
-                "pdf_download_url": result.get("pdf_download_url"),
-                "task_id": result.get("task_id"),
+                "task_id": task_id,
                 "prompt": prompt,
                 "duration": duration,
-                "status": result.get("status", "completed"),
-                "generation_time": result.get("generation_time"),
+                "status": "processing",
+                "message": result.get("message", "Generation started"),
+                "status_url": f"{MUSIC_API_CONFIG['base_url']}/status/{task_id}",
                 "api_response_time": f"{time.time():.2f}"
             }
             

@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>保存音頻 - 28星宿天體音樂生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --status-bar-height: 0px;
+            --header-height: 60px;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'PingFang SC', 'AR PL UKai HK', 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            position: relative;
+        }
+
+        /* Stellarium Background */
+        #stellarium-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: auto;
+            opacity: 0.9;
+        }
+
+        /* Overlay */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.5) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: var(--status-bar-height);
+            left: 0;
+            width: 100%;
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            z-index: 99;
+        }
+
+        .back-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+        }
+
+        .header-title {
+            color: white;
+            font-size: 18px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .download-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+        }
+
+        /* Date Info */
+        .date-info {
+            position: fixed;
+            top: calc(var(--status-bar-height) + var(--header-height) + 10px);
+            left: 0;
+            width: 100%;
+            padding: 0 24px;
+            z-index: 98;
+            text-align: center;
+        }
+
+        .date-primary {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        .date-secondary {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 16px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 4px;
+        }
+
+        /* Info Card */
+        .info-card {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 32px);
+            max-width: 380px;
+            background: rgba(30, 40, 50, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 24px 0 130px 0;
+            z-index: 50;
+        }
+
+        .info-title {
+            color: white;
+            font-size: 20px;
+            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            padding: 0 20px;
+        }
+
+        .info-subtitle {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            text-align: center;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            padding: 0 20px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+
+        .info-value {
+            color: white;
+            font-size: 14px;
+            font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        /* Save Button */
+        .save-button-wrapper {
+            position: fixed;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 70;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        .save-button {
+            width: 280px;
+            height: 50px;
+            border-radius: 25px;
+            background: rgba(50, 60, 75, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .save-button:active {
+            transform: scale(0.97);
+            background: rgba(60, 70, 85, 0.9);
+        }
+
+        .save-button-text {
+            color: white;
+            font-size: 16px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 500;
+            letter-spacing: 2px;
+        }
+
+        /* Home Indicator */
+        .home-indicator {
+            position: fixed;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 134px;
+            height: 5px;
+            background: white;
+            border-radius: 100px;
+            opacity: 0.3;
+            z-index: 80;
+        }
+
+        /* Responsive */
+        @media (max-width: 375px) {
+            .info-card {
+                padding: 20px 16px;
+            }
+
+            .save-button {
+                width: 240px;
+                height: 46px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Stellarium Background -->
+    <iframe id="stellarium-bg" src="/static/stellarium_web_engine.html"></iframe>
+
+    <!-- Overlay -->
+    <div class="overlay"></div>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="back-button" onclick="goBack()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M15 18L9 12L15 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <div class="header-title">中國時間</div>
+        <div class="download-button" onclick="downloadAudio()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M12 15L12 3M12 15L8 11M12 15L16 11M3 17L3 19C3 20.1046 3.89543 21 5 21L19 21C20.1046 21 21 20.1046 21 19L21 17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Date Info -->
+    <div class="date-info">
+        <div class="date-primary" id="date-primary">1986年7月5日・甲寅年五月廿九</div>
+        <div class="date-secondary" id="date-secondary">・五帝內座・</div>
+    </div>
+
+    <!-- Info Card -->
+    <div class="info-card">
+        <div class="info-title" id="card-title">2004年 6月 18日 0:00</div>
+        <div class="info-subtitle" id="card-subtitle">甲申年五月初一・子時</div>
+
+        <div class="info-item">
+            <span class="info-label">太陽星次：</span>
+            <span class="info-value" id="zodiac-sign">析木星次</span>
+        </div>
+
+        <div class="info-item">
+            <span class="info-label">對應節氣：</span>
+            <span class="info-value" id="solar-term">小暑後期</span>
+        </div>
+
+        <div class="info-item">
+            <span class="info-label">太陽黃經：</span>
+            <span class="info-value" id="ecliptic-lon">247.49°</span>
+        </div>
+
+        <div class="info-item">
+            <span class="info-label">對應星宿：</span>
+            <span class="info-value" id="mansions">尾・箕宿</span>
+        </div>
+
+        <div class="info-item">
+            <span class="info-label">太陽黃道：</span>
+            <span class="info-value" id="constellation">Sagittarius</span>
+        </div>
+    </div>
+
+    <!-- Save Button -->
+    <div class="save-button-wrapper">
+        <button class="save-button" onclick="saveAsAudio()">
+            <div class="save-button-text">保存為音頻</div>
+        </button>
+    </div>
+
+    <!-- Home Indicator -->
+    <div class="home-indicator"></div>
+
+    <script>
+        // Convert hour to Chinese time period (时辰)
+        function getChineseHour(hour) {
+            const timeMap = [
+                { start: 23, end: 1, name: "子時" },   // 23:00-1:00
+                { start: 1, end: 3, name: "丑時" },    // 1:00-3:00
+                { start: 3, end: 5, name: "寅時" },    // 3:00-5:00
+                { start: 5, end: 7, name: "卯時" },    // 5:00-7:00
+                { start: 7, end: 9, name: "辰時" },    // 7:00-9:00
+                { start: 9, end: 11, name: "巳時" },   // 9:00-11:00
+                { start: 11, end: 13, name: "午時" },  // 11:00-13:00
+                { start: 13, end: 15, name: "未時" },  // 13:00-15:00
+                { start: 15, end: 17, name: "申時" },  // 15:00-17:00
+                { start: 17, end: 19, name: "酉時" },  // 17:00-19:00
+                { start: 19, end: 21, name: "戌時" },  // 19:00-21:00
+                { start: 21, end: 23, name: "亥時" }   // 21:00-23:00
+            ];
+
+            // Special handling for 子時 (23:00-1:00)
+            if (hour >= 23 || hour < 1) return "子時";
+
+            for (const time of timeMap) {
+                if (hour >= time.start && hour < time.end) {
+                    return time.name;
+                }
+            }
+            return "子時"; // fallback
+        }
+
+        // Go back
+        function goBack() {
+            window.history.back();
+        }
+
+        // Download audio - header button
+        function downloadAudio() {
+            // Actually download the file
+            performDownload();
+        }
+
+        // Save as audio - main button
+        function saveAsAudio() {
+            // Actually download the file
+            performDownload();
+        }
+
+        // Perform the actual download
+        function performDownload() {
+            const musicData = JSON.parse(sessionStorage.getItem('musicData') || '{}');
+
+            // Get music URL from various possible locations
+            let musicUrl = null;
+            if (musicData.music_url) {
+                musicUrl = musicData.music_url;
+            } else if (musicData.music?.download_url) {
+                musicUrl = musicData.music.download_url;
+            } else if (musicData.music?.url) {
+                musicUrl = musicData.music.url;
+            } else if (musicData.download_url) {
+                musicUrl = musicData.download_url;
+            }
+
+            if (!musicUrl) {
+                console.error('❌ No music URL available for download');
+                alert('音乐文件不可用，请重新生成');
+                return;
+            }
+
+            console.log('📥 Downloading music from:', musicUrl);
+
+            // Generate filename from solar term and zodiac
+            const solarTerm = musicData.astronomy?.solar_term || musicData.solar_term || '天体音乐';
+            const zodiacSign = musicData.astronomy?.zodiac_sign || musicData.zodiac_sign || '';
+            const timestamp = new Date().toISOString().split('T')[0];
+            const filename = `${solarTerm}_${zodiacSign}_${timestamp}.wav`;
+
+            // Create temporary link and trigger download
+            const link = document.createElement('a');
+            link.href = musicUrl;
+            link.download = filename;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            console.log('✅ Download started:', filename);
+
+            // Visual feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(50);
+            }
+
+            // Show success message
+            setTimeout(() => {
+                alert('音频下载已开始');
+            }, 300);
+        }
+
+        // Load data from storage
+        function loadData() {
+            const selectedTime = JSON.parse(sessionStorage.getItem('selectedTime') || '{}');
+            const musicData = JSON.parse(sessionStorage.getItem('musicData') || '{}');
+
+            // Update date display with combined format (solar + lunar)
+            if (musicData.date_info && musicData.date_info.combined_formatted) {
+                document.getElementById('date-primary').textContent = musicData.date_info.combined_formatted;
+            } else if (selectedTime.formatted) {
+                document.getElementById('date-primary').textContent = selectedTime.formatted;
+            }
+
+            if (musicData.success) {
+                console.log('📊 Loaded astronomy data:', musicData);
+
+                // Update card title with formatted date and time
+                if (selectedTime.year) {
+                    const hour = selectedTime.hour !== undefined ? selectedTime.hour : 0;
+                    const minute = selectedTime.minute !== undefined ? selectedTime.minute : 0;
+                    const timeStr = `${hour}:${minute.toString().padStart(2, '0')}`;
+                    document.getElementById('card-title').textContent =
+                        `${selectedTime.year}年 ${selectedTime.month}月 ${selectedTime.day}日 ${timeStr}`;
+                }
+
+                // Update card subtitle with lunar date and Chinese hour
+                if (musicData.date_info && musicData.date_info.lunar) {
+                    const hour = selectedTime.hour !== undefined ? selectedTime.hour : 0;
+                    const chineseHour = getChineseHour(hour);
+                    const lunarFormatted = musicData.date_info.lunar.formatted;
+                    document.getElementById('card-subtitle').textContent = `${lunarFormatted}・${chineseHour}`;
+                }
+
+                // Hide date-secondary (don't show solar term here)
+                document.getElementById('date-secondary').style.display = 'none';
+
+                // Update zodiac sign
+                if (musicData.zodiac_sign) {
+                    document.getElementById('zodiac-sign').textContent = musicData.zodiac_sign;
+                }
+
+                // Update solar term field
+                if (musicData.solar_term) {
+                    document.getElementById('solar-term').textContent = musicData.solar_term;
+                }
+
+                // Update ecliptic longitude
+                if (musicData.sun_ecliptic_lon !== undefined) {
+                    document.getElementById('ecliptic-lon').textContent =
+                        `${musicData.sun_ecliptic_lon.toFixed(2)}°`;
+                }
+
+                // Update mansions
+                if (musicData.mansions_in_zodiac && musicData.mansions_in_zodiac.length > 0) {
+                    document.getElementById('mansions').textContent =
+                        musicData.mansions_in_zodiac.join('・');
+                }
+
+                // Update western constellation
+                if (musicData.western_constellation) {
+                    document.getElementById('constellation').textContent = musicData.western_constellation;
+                }
+            } else {
+                console.log('⚠️ No astronomy data available');
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+        });
+
+        // Prevent pull-to-refresh
+        document.body.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>

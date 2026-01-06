@@ -1,6 +1,6 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
@@ -13,12 +13,14 @@ from datetime import datetime
 try:
     from modules.astronomy import (
         get_sun_position,
-        convert_lunar_to_solar, 
+        convert_lunar_to_solar,
+        convert_solar_to_lunar,
         match_zodiac_sign_interval,
         determine_solar_term,
         get_28_mansions_for_display,
         generate_solar_term_music_prompt,
         get_all_mansions_positions,
+        get_western_constellation,
         # 保留兼容性
         calc_mansion, get_moon_position
     )
@@ -73,8 +75,18 @@ class AstronomyRequest(BaseModel):
 
 # ==================== 页面路由 ====================
 @app.get("/")
-async def time_selector():
-    """第一步：时间选择页面"""
+async def index():
+    """首页：移动端罗盘风格时间选择页面"""
+    return FileResponse('static/compass-selector-mobile.html')
+
+@app.get("/sundial")
+async def sundial_mobile():
+    """移动端日晷风格时间选择页面"""
+    return FileResponse('static/time-selector-mobile.html')
+
+@app.get("/desktop")
+async def time_selector_desktop():
+    """桌面版时间选择页面"""
     return FileResponse('static/time-selector.html')
 
 @app.get("/location")
@@ -96,6 +108,27 @@ async def solar():
 async def starmap():
     """第三步：星图音乐页面"""
     return FileResponse('static/starmap.html')
+
+# ==================== 移动端页面路由 ====================
+@app.get("/generation")
+async def generation_loading():
+    """移动端：音乐生成加载页"""
+    return FileResponse('static/generation-loading-mobile.html')
+
+@app.get("/player")
+async def music_player():
+    """移动端：音乐播放页"""
+    return FileResponse('static/music-player-mobile.html')
+
+@app.get("/save")
+async def save_page():
+    """移动端：保存音频页"""
+    return FileResponse('static/save-mobile.html')
+
+@app.get("/share")
+async def share_page():
+    """移动端：分享页"""
+    return FileResponse('static/share-mobile.html')
 
 # 🎯 添加这行
 @app.get("/stellarium_test.html")
@@ -434,7 +467,13 @@ async def generate_music_api(request: dict):
         else:
             dt = datetime.now()
             timestamp = dt.timestamp()
-        
+
+        # 获取最终的公历日期（用于农历转换）
+        final_year, final_month, final_day = dt.year, dt.month, dt.day
+
+        # 计算农历日期
+        lunar_info = convert_solar_to_lunar(final_year, final_month, final_day)
+
         # 计算太阳黄经
         sun_pos = get_sun_position(timestamp, latitude, longitude)
         if 'ecliptic_longitude' not in sun_pos:
@@ -443,7 +482,13 @@ async def generate_music_api(request: dict):
         # 匹配星次和确定节气
         zodiac_sign, zodiac_data = match_zodiac_sign_interval(sun_pos['ecliptic_longitude'])
         solar_term = determine_solar_term(zodiac_data, sun_pos['ecliptic_longitude'])
-        
+
+        # 获取对应的二十八星宿
+        mansions_in_zodiac = get_28_mansions_for_display(zodiac_data)
+
+        # 获取西方星座
+        western_constellation, western_constellation_zh = get_western_constellation(sun_pos['ecliptic_longitude'])
+
         # 生成节气音乐提示词
         music_prompt = generate_solar_term_music_prompt(solar_term, zodiac_sign, duration)
         
@@ -454,13 +499,50 @@ async def generate_music_api(request: dict):
             style=music_prompt,
             duration=duration
         )
-        
+
+        # 检查音乐生成是否成功
+        if not music_result.get("success", False):
+            logger.warning(f"⚠️ 音乐生成失败，使用测试音频: {music_result.get('error')}")
+            # 使用测试音频作为回退方案
+            test_audio_url = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+            music_result = {
+                "success": True,
+                "download_url": test_audio_url,
+                "task_id": "test-audio",
+                "status": "completed",
+                "is_fallback": True,
+                "error_message": music_result.get("error", "外部音乐API不可用")
+            }
+
+        # 获取任务信息
+        task_id = music_result.get("task_id")
+        music_status = music_result.get("status", "processing")
+
+        # 如果是测试音频（fallback），直接返回下载URL
+        # 否则返回status_url供前端轮询
+        if music_result.get("is_fallback"):
+            music_url = music_result.get("download_url")
+        else:
+            # 返回状态查询端点，前端将轮询此端点获取最终下载URL
+            music_url = f"/api/music/status/{task_id}" if task_id else None
+
         response_data = {
             "success": True,
+            "date_info": {
+                "solar_year": final_year,
+                "solar_month": final_month,
+                "solar_day": final_day,
+                "solar_formatted": f"{final_year}年{final_month}月{final_day}日",
+                "lunar": lunar_info,
+                "combined_formatted": f"{final_year}年{final_month}月{final_day}日・{lunar_info['formatted']}" if lunar_info else f"{final_year}年{final_month}月{final_day}日"
+            },
             "astronomy": {
                 "zodiac_sign": zodiac_sign,
                 "solar_term": solar_term,
                 "sun_ecliptic_longitude": sun_pos['ecliptic_longitude'],
+                "mansions_in_zodiac": mansions_in_zodiac,
+                "western_constellation": western_constellation,
+                "western_constellation_zh": western_constellation_zh,
                 # 兼容字段
                 "mansion": f"{zodiac_sign}({solar_term})",
                 "element": "节气",
@@ -477,15 +559,230 @@ async def generate_music_api(request: dict):
                 # 兼容字段
                 "element": "节气"
             },
-            "music": music_result
+            "music": music_result,
+            # 顶级字段，使用代理URL避免CORS问题
+            "music_url": music_url,
+            "zodiac_sign": zodiac_sign,
+            "solar_term": solar_term,
+            "sun_ecliptic_lon": sun_pos['ecliptic_longitude'],
+            "mansions_in_zodiac": mansions_in_zodiac,
+            "western_constellation": western_constellation,
+            "music_prompt": music_prompt,
+            "is_fallback": music_result.get("is_fallback", False)
         }
-        
-        logger.info(f"节气音乐生成完成: {solar_term}({zodiac_sign})")
+
+        if music_result.get("is_fallback"):
+            logger.info(f"⚠️ 使用测试音频: {solar_term}({zodiac_sign})")
+        else:
+            logger.info(f"节气音乐生成完成: {solar_term}({zodiac_sign})")
         return response_data
         
     except Exception as e:
         logger.error(f"音乐生成失败: {str(e)}")
         raise HTTPException(status_code=500, detail=f"音乐生成错误: {str(e)}")
+
+@app.get("/api/music/status/{task_id}")
+async def get_music_status(task_id: str):
+    """查询音乐生成任务状态"""
+    try:
+        import requests
+
+        # 查询外部API的状态
+        status_url = f"https://yue-inst.ngrok.app/status/{task_id}"
+        logger.info(f"🔍 查询音乐生成状态: {status_url}")
+
+        response = requests.get(status_url, timeout=10)
+        response.raise_for_status()
+        status_data = response.json()
+
+        logger.info(f"📊 任务状态: {status_data}")
+
+        # 检查状态
+        status = status_data.get("status", "unknown")
+
+        if status == "completed":
+            # 任务完成，获取下载URL
+            data = status_data.get("data", {})
+            download_url = data.get("download_url")
+            pdf_url = data.get("pdf_download_url")
+
+            if download_url:
+                # 使用代理URL避免CORS问题
+                # 从完整URL中提取文件名
+                filename = download_url.split('/')[-1] if '/' in download_url else download_url
+                proxy_url = f"/api/music/file/{filename}"
+
+                logger.info(f"✅ 音乐生成完成: {filename}")
+
+                return {
+                    "success": True,
+                    "status": "completed",
+                    "task_id": task_id,
+                    "download_url": proxy_url,
+                    "original_url": download_url,
+                    "pdf_download_url": pdf_url,
+                    "data": data
+                }
+            else:
+                logger.warning(f"⚠️ 任务完成但无下载URL")
+                return {
+                    "success": False,
+                    "status": "completed",
+                    "task_id": task_id,
+                    "error": "下载URL不可用"
+                }
+
+        elif status == "processing":
+            logger.info(f"⏳ 音乐生成中: {task_id}")
+            return {
+                "success": True,
+                "status": "processing",
+                "task_id": task_id,
+                "message": "音乐生成中，请继续轮询"
+            }
+
+        elif status == "failed" or status == "error":
+            logger.error(f"❌ 音乐生成失败: {task_id}")
+            return {
+                "success": False,
+                "status": "failed",
+                "task_id": task_id,
+                "error": status_data.get("error", "生成失败")
+            }
+
+        else:
+            logger.warning(f"⚠️ 未知状态: {status}")
+            return {
+                "success": False,
+                "status": status,
+                "task_id": task_id,
+                "error": f"未知状态: {status}"
+            }
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"❌ 查询状态失败: {e}")
+        return {
+            "success": False,
+            "status": "error",
+            "task_id": task_id,
+            "error": f"无法查询状态: {str(e)}"
+        }
+
+@app.get("/api/music/file/{filename}")
+async def proxy_music_file(filename: str):
+    """代理下载音乐文件，解决CORS问题"""
+    try:
+        import requests
+        import re
+
+        # 从文件名中提取task_id (格式: task_{task_id}_choice_0_main_clipped.wav)
+        match = re.search(r'task_(\d+)_', filename)
+        if not match:
+            raise HTTPException(status_code=400, detail="无效的文件名格式")
+
+        task_id = match.group(1)
+
+        # 构造外部API的完整下载URL
+        external_url = f"https://yue-inst.ngrok.app/audio/{task_id}/{filename}"
+        logger.info(f"📥 代理下载音乐文件: {external_url}")
+
+        # 从外部API获取音乐文件
+        response = requests.get(external_url, stream=True, timeout=30)
+
+        if response.status_code == 404:
+            raise HTTPException(status_code=404, detail="音乐文件不存在")
+
+        response.raise_for_status()
+
+        # 获取内容类型
+        content_type = response.headers.get('content-type', 'audio/wav')
+        content_length = response.headers.get('content-length')
+
+        logger.info(f"✅ 音乐文件可用 (type: {content_type}, size: {content_length})")
+
+        # 构造响应头
+        headers = {
+            'Content-Type': content_type,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600',
+            'Accept-Ranges': 'bytes'
+        }
+
+        if content_length:
+            headers['Content-Length'] = content_length
+
+        # 流式传输文件
+        def iterfile():
+            for chunk in response.iter_content(chunk_size=8192):
+                if chunk:
+                    yield chunk
+
+        return StreamingResponse(
+            iterfile(),
+            media_type=content_type,
+            headers=headers
+        )
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"❌ 代理下载失败: {e}")
+        raise HTTPException(status_code=502, detail=f"无法获取音乐文件: {str(e)}")
+
+@app.api_route("/api/music/proxy/{task_id}", methods=["GET", "HEAD"])
+async def proxy_music_download(task_id: str, request: Request):
+    """代理下载音乐文件，解决CORS问题"""
+    try:
+        import requests
+
+        # 构造外部API的下载URL
+        external_url = f"https://yue-inst.ngrok.app/download/{task_id}"
+        logger.info(f"📥 代理下载音乐: {external_url}")
+
+        # 从外部API获取音乐文件
+        response = requests.get(external_url, stream=True, timeout=30)
+
+        if response.status_code == 404:
+            raise HTTPException(status_code=404, detail="音乐文件尚未准备好")
+
+        response.raise_for_status()
+
+        # 获取内容类型
+        content_type = response.headers.get('content-type', 'audio/mpeg')
+        content_length = response.headers.get('content-length')
+
+        logger.info(f"✅ 音乐文件可用 (type: {content_type}, size: {content_length})")
+
+        # 构造响应头
+        headers = {
+            'Content-Type': content_type,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600',
+            'Accept-Ranges': 'bytes'
+        }
+
+        if content_length:
+            headers['Content-Length'] = content_length
+
+        # HEAD请求只返回头部，不返回body
+        if request.method == "HEAD":
+            return Response(headers=headers, status_code=200)
+
+        # GET请求流式传输文件
+        logger.info(f"📤 开始流式传输音乐文件")
+
+        def iterfile():
+            for chunk in response.iter_content(chunk_size=8192):
+                if chunk:
+                    yield chunk
+
+        return StreamingResponse(
+            iterfile(),
+            media_type=content_type,
+            headers=headers
+        )
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"❌ 代理下载失败: {e}")
+        raise HTTPException(status_code=502, detail=f"无法获取音乐文件: {str(e)}")
 
 @app.post("/api/music/generate")
 async def generate_music_query_api(
@@ -503,7 +800,11 @@ async def generate_music_query_api(
         timestamp = dt.timestamp()
         latitude = 22.3193
         longitude = 114.1695
-        
+
+        # 计算农历日期
+        final_year, final_month, final_day = dt.year, dt.month, dt.day
+        lunar_info = convert_solar_to_lunar(final_year, final_month, final_day)
+
         # 获取天文数据
         sun_pos = get_sun_position(timestamp, latitude, longitude)
         if 'ecliptic_longitude' not in sun_pos:
@@ -512,7 +813,13 @@ async def generate_music_query_api(
         # 匹配星次和确定节气
         zodiac_sign, zodiac_data = match_zodiac_sign_interval(sun_pos['ecliptic_longitude'])
         solar_term = determine_solar_term(zodiac_data, sun_pos['ecliptic_longitude'])
-        
+
+        # 获取对应的二十八星宿
+        mansions_in_zodiac = get_28_mansions_for_display(zodiac_data)
+
+        # 获取西方星座
+        western_constellation, western_constellation_zh = get_western_constellation(sun_pos['ecliptic_longitude'])
+
         # 使用节气音乐配置，忽略传入的参数
         final_instrument = "Traditional Chinese Orchestra"
         final_mode = "Pentatonic"
@@ -550,10 +857,21 @@ async def generate_music_query_api(
         # 构造响应数据
         response_data = {
             "success": True,
+            "date_info": {
+                "solar_year": final_year,
+                "solar_month": final_month,
+                "solar_day": final_day,
+                "solar_formatted": f"{final_year}年{final_month}月{final_day}日",
+                "lunar": lunar_info,
+                "combined_formatted": f"{final_year}年{final_month}月{final_day}日・{lunar_info['formatted']}" if lunar_info else f"{final_year}年{final_month}月{final_day}日"
+            },
             "astronomy": {
                 "zodiac_sign": zodiac_sign,
                 "solar_term": solar_term,
                 "sun_ecliptic_longitude": sun_pos['ecliptic_longitude'],
+                "mansions_in_zodiac": mansions_in_zodiac,
+                "western_constellation": western_constellation,
+                "western_constellation_zh": western_constellation_zh,
                 # 兼容字段
                 "mansion": f"{zodiac_sign}({solar_term})",
                 "element": "节气",
@@ -569,7 +887,14 @@ async def generate_music_query_api(
                 # 兼容字段
                 "element": "节气"
             },
-            "music": processed_music
+            "music": processed_music,
+            # 顶级字段，方便前端访问
+            "zodiac_sign": zodiac_sign,
+            "solar_term": solar_term,
+            "sun_ecliptic_lon": sun_pos['ecliptic_longitude'],
+            "mansions_in_zodiac": mansions_in_zodiac,
+            "western_constellation": western_constellation,
+            "music_prompt": music_prompt
         }
         
         logger.info(f"音乐生成完成: {zodiac_sign}星次, {solar_term}节气, {final_instrument}, {final_mode}")

@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>分享 - 28星宿天體音樂生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'PingFang SC', 'AR PL UKai HK', 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            position: relative;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+        }
+
+        .close-button {
+            position: absolute;
+            left: 16px;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            font-size: 24px;
+            font-weight: 300;
+        }
+
+        .header-title {
+            color: white;
+            font-size: 18px;
+            font-family: 'PingFang HK', 'PingFang SC', sans-serif;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        /* Preview Card */
+        .preview-card {
+            position: fixed;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 40px);
+            max-width: 540px;
+            height: 55vh;
+            max-height: 700px;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 250;
+        }
+
+        .preview-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .preview-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.6) 100%);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .preview-content {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 3;
+            width: 90%;
+            pointer-events: none;
+        }
+
+        .preview-title {
+            color: white;
+            font-size: 36px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 6px;
+            margin-bottom: 16px;
+            text-shadow: 0 3px 16px rgba(0, 0, 0, 0.9);
+        }
+
+        .preview-subtitle {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 18px;
+            font-family: 'AR PL UKai HK', 'STKaiti', 'KaiTi', serif;
+            font-weight: 400;
+            letter-spacing: 4px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Backdrop */
+        .backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 100;
+        }
+
+        /* Share Options Grid */
+        .share-options {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 500px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px 15px;
+            padding: 0 30px;
+            z-index: 200;
+        }
+
+        .share-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .share-option:active {
+            transform: scale(0.92);
+        }
+
+        .share-icon {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Platform specific colors - iOS style gradients */
+        .share-icon.wechat {
+            background: linear-gradient(135deg, #09BB07 0%, #07C160 100%);
+        }
+        .share-icon.instagram {
+            background: linear-gradient(135deg, #833AB4 0%, #FD1D1D 50%, #FCAF45 100%);
+        }
+        .share-icon.whatsapp {
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+        }
+        .share-icon.telegram {
+            background: linear-gradient(135deg, #0088CC 0%, #229ED9 100%);
+        }
+        .share-icon.messenger {
+            background: linear-gradient(135deg, #0099FF 0%, #A033FF 50%, #FF5280 100%);
+        }
+        .share-icon.twitter {
+            background: linear-gradient(135deg, #1DA1F2 0%, #0D8BD9 100%);
+        }
+        .share-icon.messages {
+            background: linear-gradient(135deg, #34C759 0%, #2CA64A 100%);
+        }
+        .share-icon.more {
+            background: linear-gradient(135deg, #666666 0%, #4A4A4A 100%);
+        }
+
+        .share-label {
+            color: rgba(255, 255, 255, 1);
+            font-size: 12px;
+            font-family: 'PingFang SC', 'SF Pro', -apple-system, sans-serif;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+
+        /* Home Indicator */
+        .home-indicator {
+            position: fixed;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 134px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 100px;
+            z-index: 200;
+        }
+
+        /* Success Toast */
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-family: 'PingFang SC', sans-serif;
+            z-index: 400;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="close-button" onclick="closeShare()">×</div>
+        <div class="header-title">分享</div>
+    </div>
+
+    <!-- Preview Card -->
+    <div class="preview-card">
+        <iframe class="preview-bg" src="/static/stellarium_web_engine.html"></iframe>
+        <div class="preview-overlay"></div>
+        <div class="preview-content">
+            <div class="preview-title" id="preview-song-title">小雪後期</div>
+            <div class="preview-subtitle" id="preview-date">甲申年・五月初一</div>
+        </div>
+    </div>
+
+    <!-- Backdrop -->
+    <div class="backdrop" onclick="closeShare()"></div>
+
+    <!-- Share Options -->
+    <div class="share-options">
+        <div class="share-option" onclick="shareToWeChat()">
+            <div class="share-icon wechat">
+                <img src="/static/assets/wechat.png" alt="WeChat" style="width: 33px; height: 33px;">
+            </div>
+            <div class="share-label">Wechat</div>
+        </div>
+
+        <div class="share-option" onclick="shareToInstagram()">
+            <div class="share-icon instagram">
+                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                    <rect x="6" y="6" width="28" height="28" rx="8" stroke="white" stroke-width="2.5" fill="none"/>
+                    <circle cx="20" cy="20" r="7" stroke="white" stroke-width="2.5" fill="none"/>
+                    <circle cx="28" cy="12" r="1.5" fill="white"/>
+                </svg>
+            </div>
+            <div class="share-label">Instagram</div>
+        </div>
+
+        <div class="share-option" onclick="shareToWhatsApp()">
+            <div class="share-icon whatsapp">
+                <img src="/static/assets/whatsapp.png" alt="WhatsApp" style="width: 33px; height: 33px;">
+            </div>
+            <div class="share-label">WhatsApp</div>
+        </div>
+
+        <div class="share-option" onclick="shareToTelegram()">
+            <div class="share-icon telegram">
+                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                    <path d="M6 20L34 8L28 34L18 24L6 20Z" stroke="white" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+                    <path d="M34 8L18 24" stroke="white" stroke-width="2.5"/>
+                </svg>
+            </div>
+            <div class="share-label">Telegram</div>
+        </div>
+
+        <div class="share-option" onclick="shareToMessenger()">
+            <div class="share-icon messenger">
+                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                    <circle cx="20" cy="20" r="14" stroke="white" stroke-width="2.5" fill="none"/>
+                    <path d="M14 20L18 16L22 20L26 16" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                </svg>
+            </div>
+            <div class="share-label">Messenger</div>
+        </div>
+
+        <div class="share-option" onclick="shareToTwitter()">
+            <div class="share-icon twitter">
+                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                    <path d="M34 10C32.8 10.6 31.5 11 30.1 11.2C31.5 10.4 32.6 9.1 33.1 7.5C31.8 8.2 30.4 8.7 28.9 9C27.7 7.7 26 7 24 7C20.3 7 17.3 10 17.3 13.7C17.3 14.3 17.4 14.9 17.5 15.4C12.2 15.1 7.6 12.5 4.5 8.5C3.9 9.6 3.5 10.8 3.5 12.2C3.5 14.8 4.8 17.1 6.8 18.5C5.6 18.5 4.5 18.1 3.5 17.6V17.7C3.5 20.9 5.8 23.6 8.8 24.3C8.2 24.5 7.6 24.6 7 24.6C6.5 24.6 6 24.5 5.5 24.4C6.5 27.1 8.9 29 11.8 29.1C9.5 31 6.6 32.1 3.4 32.1C2.8 32.1 2.2 32.1 1.6 32C4.5 33.9 8 35 11.8 35C24 35 30.7 24.7 30.7 15.6V14.8C32 14 33.1 12.9 34 10Z" fill="white"/>
+                </svg>
+            </div>
+            <div class="share-label">Twitter</div>
+        </div>
+
+        <div class="share-option" onclick="shareToMessages()">
+            <div class="share-icon messages">
+                <img src="/static/assets/messages.png" alt="Messages" style="width: 33px; height: 33px;">
+            </div>
+            <div class="share-label">Messages</div>
+        </div>
+
+        <div class="share-option" onclick="shareMore()">
+            <div class="share-icon more">
+                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+                    <circle cx="12" cy="20" r="2.5" fill="white"/>
+                    <circle cx="20" cy="20" r="2.5" fill="white"/>
+                    <circle cx="28" cy="20" r="2.5" fill="white"/>
+                </svg>
+            </div>
+            <div class="share-label">More</div>
+        </div>
+    </div>
+
+    <!-- Home Indicator -->
+    <div class="home-indicator"></div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">已複製到剪貼板</div>
+
+    <script>
+        // Get share URL
+        function getShareUrl() {
+            const selectedTime = JSON.parse(sessionStorage.getItem('selectedTime') || '{}');
+            const baseUrl = window.location.origin + window.location.pathname.replace('share-mobile.html', 'compass-selector-mobile.html');
+
+            // Include time parameters in URL
+            if (selectedTime.year) {
+                return `${baseUrl}?year=${selectedTime.year}&month=${selectedTime.month}&day=${selectedTime.day}`;
+            }
+
+            return baseUrl;
+        }
+
+        // Share to WeChat
+        function shareToWeChat() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            // Check if WeChat browser
+            const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+
+            if (isWeChat) {
+                // WeChat specific share logic
+                showToast('請點擊右上角分享到微信');
+            } else {
+                // Copy link as fallback
+                copyLink();
+            }
+        }
+
+        // Share to Instagram
+        function shareToInstagram() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            // Instagram doesn't have direct web share, copy link
+            copyLink();
+            showToast('鏈接已複製，請在Instagram中粘貼');
+        }
+
+        // Share to WhatsApp
+        function shareToWhatsApp() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            const url = encodeURIComponent(getShareUrl());
+            const text = encodeURIComponent('28星宿天體音樂生成器 - 我的專屬天體音樂');
+
+            // WhatsApp share URL
+            const whatsappUrl = `https://wa.me/?text=${text}%20${url}`;
+            window.open(whatsappUrl, '_blank');
+        }
+
+        // Share to Telegram
+        function shareToTelegram() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            const url = encodeURIComponent(getShareUrl());
+            const text = encodeURIComponent('28星宿天體音樂生成器 - 我的專屬天體音樂');
+
+            // Telegram share URL
+            const telegramUrl = `https://t.me/share/url?url=${url}&text=${text}`;
+            window.open(telegramUrl, '_blank');
+        }
+
+        // Share to Messenger
+        function shareToMessenger() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            const url = encodeURIComponent(getShareUrl());
+
+            // Facebook Messenger share URL
+            const messengerUrl = `fb-messenger://share?link=${url}`;
+
+            // Try app first, fallback to web
+            window.location.href = messengerUrl;
+
+            setTimeout(() => {
+                copyLink();
+                showToast('鏈接已複製，請在Messenger中粘貼');
+            }, 1000);
+        }
+
+        // Share to Twitter
+        function shareToTwitter() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            const url = encodeURIComponent(getShareUrl());
+            const text = encodeURIComponent('28星宿天體音樂生成器 - 我的專屬天體音樂');
+
+            // Twitter share URL
+            const twitterUrl = `https://twitter.com/intent/tweet?url=${url}&text=${text}`;
+            window.open(twitterUrl, '_blank');
+        }
+
+        // Share to Messages (iMessage)
+        function shareToMessages() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            const url = getShareUrl();
+            const text = '28星宿天體音樂生成器 - 我的專屬天體音樂';
+
+            // SMS URL scheme
+            const smsUrl = `sms:&body=${encodeURIComponent(text + ' ' + url)}`;
+            window.location.href = smsUrl;
+        }
+
+        // Copy link to clipboard
+        function copyLink() {
+            const url = getShareUrl();
+
+            // Try modern clipboard API first
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    showToast('已複製到剪貼板');
+                }).catch(() => {
+                    // Fallback
+                    fallbackCopy(url);
+                });
+            } else {
+                fallbackCopy(url);
+            }
+
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(10);
+            }
+        }
+
+        // Fallback copy method
+        function fallbackCopy(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('已複製到剪貼板');
+            } catch (err) {
+                showToast('複製失敗，請手動複製');
+            }
+
+            document.body.removeChild(textarea);
+        }
+
+        // Show toast message
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // Share more
+        function shareMore() {
+            if (navigator.vibrate) navigator.vibrate(10);
+
+            // Use Web Share API if available
+            if (navigator.share) {
+                navigator.share({
+                    title: '28星宿天體音樂生成器',
+                    text: '根據出生時間生成專屬天體音樂',
+                    url: getShareUrl()
+                }).catch((error) => {
+                    if (error.name !== 'AbortError') {
+                        showToast('分享失敗');
+                    }
+                });
+            } else {
+                copyLink();
+            }
+        }
+
+        // Close share panel
+        function closeShare() {
+            window.history.back();
+        }
+
+        // Load song title and date from storage
+        function loadPreviewData() {
+            const selectedTime = JSON.parse(sessionStorage.getItem('selectedTime') || '{}');
+            const musicData = JSON.parse(sessionStorage.getItem('musicData') || '{}');
+
+            // Load song title (solar term from music data)
+            if (musicData.success && musicData.solar_term) {
+                document.getElementById('preview-song-title').textContent = musicData.solar_term;
+            }
+
+            // Load date (lunar date format: 甲申年•五月初一)
+            if (musicData.date_info && musicData.date_info.lunar) {
+                const lunar = musicData.date_info.lunar;
+                // Format: 甲申年•五月初一
+                document.getElementById('preview-date').textContent = lunar.formatted.replace('年', '年・');
+            } else if (selectedTime.formatted) {
+                // Fallback to solar date if lunar not available
+                document.getElementById('preview-date').textContent = selectedTime.formatted;
+            }
+
+            console.log('🎨 Preview data loaded:', {
+                title: musicData.solar_term,
+                date: musicData.date_info?.lunar?.formatted || selectedTime.formatted
+            });
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPreviewData();
+        });
+
+        // Prevent body scroll
+        document.body.style.overflow = 'hidden';
+    </script>
+</body>
+</html>

@@ -33,6 +33,34 @@ TWELVE_ZODIAC_SIGNS = {
     "星纪": {"start": 270, "end": 300, "solar_term": "冬至/大雪", "mansions": ["斗", "牛"]}
 }
 
+# 西方黄道十二宫（按太阳黄经划分）
+WESTERN_ZODIAC = [
+    {"name": "Aries", "name_zh": "白羊座", "start": 0, "end": 30},
+    {"name": "Taurus", "name_zh": "金牛座", "start": 30, "end": 60},
+    {"name": "Gemini", "name_zh": "双子座", "start": 60, "end": 90},
+    {"name": "Cancer", "name_zh": "巨蟹座", "start": 90, "end": 120},
+    {"name": "Leo", "name_zh": "狮子座", "start": 120, "end": 150},
+    {"name": "Virgo", "name_zh": "处女座", "start": 150, "end": 180},
+    {"name": "Libra", "name_zh": "天秤座", "start": 180, "end": 210},
+    {"name": "Scorpio", "name_zh": "天蝎座", "start": 210, "end": 240},
+    {"name": "Sagittarius", "name_zh": "射手座", "start": 240, "end": 270},
+    {"name": "Capricorn", "name_zh": "摩羯座", "start": 270, "end": 300},
+    {"name": "Aquarius", "name_zh": "水瓶座", "start": 300, "end": 330},
+    {"name": "Pisces", "name_zh": "双鱼座", "start": 330, "end": 360}
+]
+
+
+def get_western_constellation(ecliptic_longitude):
+    """根据太阳黄经获取西方星座"""
+    lon = ecliptic_longitude % 360
+
+    for zodiac in WESTERN_ZODIAC:
+        if zodiac["start"] <= lon < zodiac["end"]:
+            return zodiac["name"], zodiac["name_zh"]
+
+    # 处理边界情况（360度 = 0度）
+    return "Aries", "白羊座"
+
 
 
 def convert_lunar_to_solar(year, month, day):
@@ -44,6 +72,47 @@ def convert_lunar_to_solar(year, month, day):
     except Exception as e:
         logger.error(f"农历转换失败: {str(e)}")
         return year, month, day
+
+def convert_solar_to_lunar(year, month, day):
+    """公历转农历"""
+    try:
+        from datetime import datetime
+        import re
+        # 使用 datetime 而不是 date，避免类型不匹配
+        solar_datetime = datetime(year, month, day)
+        lunar_date = zhdate.ZhDate.from_datetime(solar_datetime)
+
+        # 使用 chinese() 方法获取完整中文格式，例如：二零二四年腊月初八 甲辰年 (龙年)
+        chinese_str = lunar_date.chinese()
+
+        # 从中文字符串中提取天干地支年份（如：甲辰年）
+        gz_match = re.search(r'([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])年', chinese_str)
+        gz_year = gz_match.group(1) if gz_match else f"{lunar_date.lunar_year}"
+
+        # 格式化农历日期
+        lunar_month = lunar_date.lunar_month
+        lunar_day = lunar_date.lunar_day
+
+        # 农历月份转中文
+        month_names = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "冬", "腊"]
+        month_str = month_names[lunar_month - 1] if 1 <= lunar_month <= 12 else str(lunar_month)
+
+        # 农历日期转中文
+        day_names = ["初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
+                     "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
+                     "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"]
+        day_str = day_names[lunar_day - 1] if 1 <= lunar_day <= 30 else str(lunar_day)
+
+        return {
+            "year": lunar_date.lunar_year,
+            "month": lunar_month,
+            "day": lunar_day,
+            "gz_year": gz_year,
+            "formatted": f"{gz_year}年{month_str}月{day_str}"
+        }
+    except Exception as e:
+        logger.error(f"公历转农历失败: {str(e)}")
+        return None
 
 def get_sun_position(timestamp, latitude, longitude):
     """计算太阳位置和黄经"""
